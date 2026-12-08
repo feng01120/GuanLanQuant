@@ -1,5 +1,7 @@
 # 观澜 QuantDesk
 
+![ci](https://github.com/feng01120/GuanLanQuant/actions/workflows/ci.yml/badge.svg) ![license](https://img.shields.io/badge/license-MIT-green)
+
 > 版本 1.1.5 · 白底双工作区（研究台 / 专业终端）· 软件设计与实现责任归属：**@烬羽鱼**
 >
 > 1.1.5 修复短周期集成权重在命中率低于 42% 时产生复数并触发预热崩溃的问题；补新浪实时报价能力注册、修复组合表列宽截断、资讯区口径与情绪关键词重复，并继续保留 1.1.4 的关窗/退出稳定性修复。最终构建进一步修正 Logistic/KNN 命中率计算、东财 push2 熔断跨进程保留、Windows 退出阶段的 Qt DLL 卸载卡死、报告表格全宽与净值平直刻度等问题。
