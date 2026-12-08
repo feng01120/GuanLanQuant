@@ -8,17 +8,18 @@
 
 > 本项目是研究工具，不是投资顾问。所有概率均为历史样本上的统计倾向，不构成收益承诺；A 股存在涨跌停、停牌、复权、流动性与政策冲击，回测无法完全复现真实成交。
 
-> ⚠️ **源码完整性说明（2026-12-08 发现）**
+> ✅ **源码完整性说明（2026-12-08）**
 >
-> 当前 `main` 分支**缺少 `app/data/` 数据层**（`HttpClient` / `Store`）。原因是 `.gitignore` 里的 `data/`
-> 没有锚定目录层级，连 `app/data/` 一起忽略了，这层源码从未被提交过。
+> `main` 分支曾缺少 `app/data/` 数据层（`HttpClient` / `Store` / `sources` / `models`），
+> 原因是 `.gitignore` 里的 `data/` 没有锚定目录层级，连源码包一起忽略了。
 >
-> 因此：**克隆源码后直接 `python run.py` 会报 `ModuleNotFoundError: No module named 'app.data'`**。
+> 已于 2026-12-08 从本地备份恢复，并**用发布包做了字节码校验**：把 `app/data/*.py` 用
+> Python 3.13 重新编译后，与 `GuanLanQuant-Windows-x64.zip` 内 `PYZ` 里的 `app.data.*`
+> 逐函数比对 `co_code` / `co_names` / `co_varnames`，114 个函数全部一致——恢复的就是发布版原件，
+> 不是重新实现。`.gitignore` 也已改为 `/data/`、`/logs/`、`/reports/`，不会再误伤源码包。
 >
-> - 只想用软件：下载 [Release v1.1.5](https://github.com/feng01120/GuanLanQuant/releases/tag/v1.1.5)
->   里的 `GuanLanQuant-Windows-x64.zip`（附 `SHA256SUMS.txt`），解压双击即用，不受此问题影响。
-> - 想跑源码：需要从构建该应用的原机器把 `app/data/` 拷回仓库并提交。`.gitignore` 已改为 `/data/`、
->   `/logs/`、`/reports/`（只忽略仓库根目录的运行时目录），恢复后不再会被忽略。
+> 校验脚本：`python tools/verify_data_layer.py --exe-dir <解包后的 _internal 同级目录>`。
+
 
 ---
 
