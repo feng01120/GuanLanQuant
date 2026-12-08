@@ -22,9 +22,9 @@ GuanLanQuant-Windows-x64*.zip
 *.exe
 
 # 运行时数据（数据库、行情缓存、日志、报告）
-data/
-logs/
-reports/
+/data/
+/logs/
+/reports/
 *.db
 *.db-wal
 *.db-shm
@@ -36,3 +36,6 @@ reports/
 Thumbs.db
 .idea/
 .vscode/
+
+# 临时虚拟环境（录制/截图用，勿提交）
+.venv-gif/
