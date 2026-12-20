@@ -1,4 +1,9 @@
-"""图表组件：K线、迷你走势、情绪仪表、雷达、蒙特卡洛扇形图、校准图。"""
+"""图表组件：K线、迷你走势、情绪仪表、蒙特卡洛扇形图、筹码分布、校准图。
+
+全部颜色取自 `app.ui.theme` 当前调色板（暗色默认 / 浅色可切），
+语义硬约束：红涨绿跌（A 股惯例），红绿只用于涨跌方向，不作装饰。
+雷达图按《研究台设计规范》已移除（量纲不一致时误导）。
+"""
 from __future__ import annotations
 
 import math
@@ -10,9 +15,9 @@ from PySide6.QtGui import (QBrush, QColor, QFont, QLinearGradient, QPainter, QPa
                            QPen, QPicture)
 from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
 
-from ..theme import ACCENT, ACCENT2, BG2, BLUE, BORDER, DOWN, FLAT, MUTED, PANEL2, PURPLE, TEXT, UP
+from .. import theme as T
 
-pg.setConfigOptions(antialias=True, foreground=MUTED)
+pg.setConfigOptions(antialias=True, foreground=T.MUTED)
 
 
 class Sparkline(QWidget):
@@ -40,7 +45,7 @@ class Sparkline(QWidget):
         lo, hi = min(vals), max(vals)
         if hi - lo < 1e-9:
             hi = lo + 1
-        color = QColor(self._color or (UP if vals[-1] >= vals[0] else DOWN))
+        color = QColor(self._color or (T.UP if vals[-1] >= vals[0] else T.DOWN))
         path = QPainterPath()
         for i, v in enumerate(vals):
             x = pad + i / max(1, len(vals) - 1) * (w - 2 * pad)
@@ -87,16 +92,16 @@ class Gauge(QWidget):
         cx, cy = w / 2, h * 0.58
         r = min(w * 0.42, h * 0.46)
         rect = QRectF(cx - r, cy - r, 2 * r, 2 * r)
-        p.setPen(QPen(QColor("#E3E8F0"), 9))
+        p.setPen(QPen(QColor(T.PROGRESS_BG), 9))
         p.drawArc(rect, 210 * 16, -240 * 16)
         v = self._value
-        color = QColor(UP if v > 0 else DOWN if v < 0 else FLAT)
+        color = QColor(T.UP if v > 0 else T.DOWN if v < 0 else T.FLAT)
         if abs(v) > 1:
             span = -240 * (v / 100)
             p.setPen(QPen(color, 9))
             p.drawArc(rect, 210 * 16, int(span * 16))
         # 刻度
-        p.setPen(QPen(QColor("#CBD5E1"), 1))
+        p.setPen(QPen(QColor(T.BORDER_STRONG), 1))
         for k in range(5):
             ang = math.radians(210 - 60 * k)
             x1 = cx + (r - 10) * math.cos(ang)
@@ -111,86 +116,15 @@ class Gauge(QWidget):
         p.setBrush(color)
         p.setPen(Qt.NoPen)
         p.drawEllipse(QPointF(cx, cy), 5, 5)
-        p.setPen(QPen(QColor(TEXT)))
-        p.setFont(QFont("Segoe UI", 16, QFont.Bold))
+        p.setPen(QPen(QColor(T.TEXT)))
+        p.setFont(T.num_font(16, bold=True))
         p.drawText(QRectF(cx - 60, cy + 12, 120, 28), Qt.AlignCenter, f"{v:+.0f}")
-        p.setPen(QPen(QColor(MUTED)))
-        p.setFont(QFont("Microsoft YaHei UI", 8))
+        p.setPen(QPen(QColor(T.MUTED)))
+        p.setFont(T.ui_font(8))
         p.drawText(QRectF(cx - 80, cy + 40, 160, 20), Qt.AlignCenter, self._label)
-        p.setFont(QFont("Microsoft YaHei UI", 7))
+        p.setFont(T.ui_font(7))
         p.drawText(QRectF(cx - r, cy + r * 0.45, 40, 18), Qt.AlignLeft, "冰点")
         p.drawText(QRectF(cx + r - 40, cy + r * 0.45, 40, 18), Qt.AlignRight, "亢奋")
-
-
-class RadarChart(QWidget):
-    def __init__(self, values: list[dict] | None = None, parent=None):
-        super().__init__(parent)
-        self._values = values or []
-        self.setMinimumSize(240, 210)
-
-    def set_data(self, values: list[dict]):
-        self._values = values or []
-        self.update()
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
-        w, h = self.width(), self.height()
-        cx, cy = w / 2, h / 2 + 4
-        r = min(w, h) * 0.30
-        n = max(3, len(self._values))
-        if not self._values:
-            p.setPen(QPen(QColor(MUTED)))
-            p.drawText(QRectF(0, 0, w, h), Qt.AlignCenter, "等待数据")
-            return
-        for ring in (0.25, 0.5, 0.75, 1.0):
-            path = QPainterPath()
-            for i in range(n):
-                ang = math.pi / 2 + 2 * math.pi * i / n
-                x = cx + r * ring * math.cos(ang)
-                y = cy - r * ring * math.sin(ang)
-                if i == 0:
-                    path.moveTo(x, y)
-                else:
-                    path.lineTo(x, y)
-            path.closeSubpath()
-            p.setPen(QPen(QColor("#DFE6EF"), 1))
-            p.drawPath(path)
-        p.setPen(QPen(QColor("#CFDAE7"), 1))
-        for i in range(n):
-            ang = math.pi / 2 + 2 * math.pi * i / n
-            p.drawLine(QPointF(cx, cy), QPointF(cx + r * math.cos(ang), cy - r * math.sin(ang)))
-
-        path = QPainterPath()
-        for i, d in enumerate(self._values):
-            score = max(-100, min(100, float(d.get("score", 0))))
-            rr = r * (score + 100) / 200
-            ang = math.pi / 2 + 2 * math.pi * i / n
-            x = cx + rr * math.cos(ang)
-            y = cy - rr * math.sin(ang)
-            if i == 0:
-                path.moveTo(x, y)
-            else:
-                path.lineTo(x, y)
-        path.closeSubpath()
-        fill = QColor(ACCENT)
-        fill.setAlpha(58)
-        p.setBrush(fill)
-        p.setPen(QPen(QColor(ACCENT), 1.5))
-        p.drawPath(path)
-        for i, d in enumerate(self._values):
-            ang = math.pi / 2 + 2 * math.pi * i / n
-            score = float(d.get("score", 0))
-            rr = r * (max(-100, min(100, score)) + 100) / 200
-            p.setBrush(QColor(UP if score > 0 else DOWN if score < 0 else FLAT))
-            p.setPen(Qt.NoPen)
-            p.drawEllipse(QPointF(cx + rr * math.cos(ang), cy - rr * math.sin(ang)), 3, 3)
-            lx = cx + (r + 26) * math.cos(ang)
-            ly = cy - (r + 26) * math.sin(ang)
-            p.setPen(QPen(QColor("#334155")))
-            p.setFont(QFont("Microsoft YaHei UI", 8))
-            p.drawText(QRectF(lx - 34, ly - 10, 68, 20), Qt.AlignCenter,
-                       f"{d.get('label', '')} {score:+.0f}")
 
 
 class FanChart(QWidget):
@@ -218,11 +152,11 @@ class FanChart(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         ml, mr, mt, mb = 52, 20, 24, 30
-        p.setPen(QPen(QColor(MUTED)))
-        p.setFont(QFont("Microsoft YaHei UI", 9))
+        p.setPen(QPen(QColor(T.MUTED)))
+        p.setFont(T.ui_font(9))
         p.drawText(QRectF(ml, 2, w - ml - mr, 18), Qt.AlignLeft, self._title)
         if not self._fan or not self._fan.get("q50"):
-            p.setPen(QPen(QColor(MUTED)))
+            p.setPen(QPen(QColor(T.MUTED)))
             p.drawText(QRectF(0, 0, w, h), Qt.AlignCenter, "暂无长周期预测")
             return
         days = self._fan["days"]
@@ -243,15 +177,15 @@ class FanChart(QWidget):
             return mt + (h - mt - mb) * (1 - (v - lo) / (hi - lo))
 
         # 网格
-        p.setPen(QPen(QColor("#E8EDF4"), 1, Qt.DashLine))
+        p.setPen(QPen(QColor(T.GRID), 1, Qt.DashLine))
         for i in range(5):
             v = lo + (hi - lo) * i / 4
             y = Y(v)
             p.drawLine(QPointF(ml, y), QPointF(w - mr, y))
-            p.setPen(QPen(QColor(MUTED)))
-            p.setFont(QFont("Segoe UI", 8))
+            p.setPen(QPen(QColor(T.MUTED)))
+            p.setFont(T.num_font(8))
             p.drawText(QRectF(4, y - 9, ml - 8, 18), Qt.AlignRight | Qt.AlignVCenter, f"{v:.2f}")
-            p.setPen(QPen(QColor("#E8EDF4"), 1, Qt.DashLine))
+            p.setPen(QPen(QColor(T.GRID), 1, Qt.DashLine))
 
         # 区间带
         def band(a, b, color: QColor):
@@ -266,15 +200,15 @@ class FanChart(QWidget):
             p.setBrush(color)
             p.drawPath(path)
 
-        c95 = QColor(BLUE)
+        c95 = QColor(T.BLUE)
         c95.setAlpha(30)
         band(q05, q95, c95)
-        c50 = QColor(ACCENT)
+        c50 = QColor(T.ACCENT)
         c50.setAlpha(34)
         band(q25, q75, c50)
 
         # 中位线与现价
-        p.setPen(QPen(QColor(ACCENT), 2))
+        p.setPen(QPen(QColor(T.ACCENT), 2))
         path = QPainterPath()
         for i, d in enumerate(days):
             if i == 0:
@@ -282,10 +216,10 @@ class FanChart(QWidget):
             else:
                 path.lineTo(X(d), Y(q50[i]))
         p.drawPath(path)
-        p.setPen(QPen(QColor(TEXT), 1, Qt.DashLine))
+        p.setPen(QPen(QColor(T.TEXT), 1, Qt.DashLine))
         p.drawLine(QPointF(ml, Y(self._last)), QPointF(w - mr, Y(self._last)))
-        p.setPen(QPen(QColor(MUTED)))
-        p.setFont(QFont("Segoe UI", 8))
+        p.setPen(QPen(QColor(T.MUTED)))
+        p.setFont(T.num_font(8))
         p.drawText(QRectF(ml - 46, Y(self._last) - 9, 44, 18), Qt.AlignRight | Qt.AlignVCenter,
                    f"{self._last:.2f}")
         # x 轴
@@ -293,10 +227,10 @@ class FanChart(QWidget):
             if d > days[-1]:
                 continue
             x = X(d)
-            p.setPen(QPen(QColor("#CFDAE7"), 1))
+            p.setPen(QPen(QColor(T.AXIS), 1))
             p.drawLine(QPointF(x, h - mb), QPointF(x, h - mb + 4))
-            p.setPen(QPen(QColor(MUTED)))
-            p.setFont(QFont("Microsoft YaHei UI", 8))
+            p.setPen(QPen(QColor(T.MUTED)))
+            p.setFont(T.ui_font(8))
             p.drawText(QRectF(x - 20, h - mb + 5, 40, 16), Qt.AlignCenter,
                        "今日" if d == 0 else f"T+{d}")
 
@@ -305,7 +239,7 @@ class DateAxis(pg.AxisItem):
     def __init__(self, dates: list[str], **kwargs):
         super().__init__(orientation="bottom", **kwargs)
         self.dates = dates
-        self.setStyle(tickFont=QFont("Segoe UI", 7), tickLength=3)
+        self.setStyle(tickFont=T.num_font(7), tickLength=3)
 
     def tickStrings(self, values, scale, spacing):
         out = []
@@ -334,13 +268,19 @@ class CandlestickItem(pg.GraphicsObject):
         painter.setRenderHint(QPainter.Antialiasing, False)
         for i, o, h, l, c in self.data:
             if c >= o:
-                pen = QPen(QColor(UP), 1.0)
-                painter.setPen(pen)
-                painter.setBrush(QBrush(QColor("#FFFFFF")))
+                # A 股惯例：阳线空心红框（空心处透出画布底色）
+                color = QColor(T.UP)
+                fill = QColor(T.CANVAS)
             else:
-                pen = QPen(QColor(DOWN), 1.0)
-                painter.setPen(pen)
-                painter.setBrush(QBrush(QColor(DOWN)))
+                # 阴线实心绿
+                color = QColor(T.DOWN)
+                fill = QColor(T.DOWN)
+            # cosmetic：1px 设备像素。QPicture 画在数据坐标系里，非 cosmetic 的 1.0 线宽
+            # 会随缩放变成 ~12px，把空心阳线糊成实心红块。
+            pen = QPen(color, 1.0)
+            pen.setCosmetic(True)
+            painter.setPen(pen)
+            painter.setBrush(QBrush(fill))
             painter.drawLine(QPointF(i, l), QPointF(i, h))
             body_h = abs(c - o)
             if body_h < 1e-9:
@@ -362,9 +302,9 @@ class KlineWidget(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
-        self.price = pg.PlotWidget(background="#FFFFFF")
-        self.volume = pg.PlotWidget(background="#FFFFFF")
-        self.macd = pg.PlotWidget(background="#FFFFFF")
+        self.price = pg.PlotWidget(background=T.CANVAS)
+        self.volume = pg.PlotWidget(background=T.CANVAS)
+        self.macd = pg.PlotWidget(background=T.CANVAS)
         lay.addWidget(self.price, 5)
         lay.addWidget(self.volume, 2)
         lay.addWidget(self.macd, 2)
@@ -374,13 +314,15 @@ class KlineWidget(QWidget):
             pw.setMouseEnabled(x=True, y=False)
             pw.showGrid(x=False, y=True, alpha=0.16)
             p = pw.getPlotItem()
-            p.getAxis("left").setPen(pg.mkPen("#D5DEE9"))
-            p.getAxis("left").setTextPen(pg.mkPen(MUTED))
-            p.getAxis("bottom").setPen(pg.mkPen("#D5DEE9"))
-            p.getAxis("bottom").setTextPen(pg.mkPen(MUTED))
-        self.price.setLabel("left", "价格", color=MUTED)
-        self.volume.setLabel("left", "量(万手)", color=MUTED)
-        self.macd.setLabel("left", "MACD", color=MUTED)
+            p.getAxis("left").setPen(pg.mkPen(T.AXIS))
+            p.getAxis("left").setTextPen(pg.mkPen(T.MUTED))
+            p.getAxis("left").setTickFont(T.num_font(7))
+            p.getAxis("bottom").setPen(pg.mkPen(T.AXIS))
+            p.getAxis("bottom").setTextPen(pg.mkPen(T.MUTED))
+            p.getAxis("bottom").setTickFont(T.num_font(7))
+        self.price.setLabel("left", "价格", color=T.MUTED)
+        self.volume.setLabel("left", "量(万手)", color=T.MUTED)
+        self.macd.setLabel("left", "MACD", color=T.MUTED)
         self.price.getPlotItem().hideAxis("bottom")
         self.volume.getPlotItem().hideAxis("bottom")
         self.volume.setXLink(self.price)
@@ -388,29 +330,34 @@ class KlineWidget(QWidget):
         self.price.getViewBox().enableAutoRange(x=False, y=True)
         self.candles = CandlestickItem()
         self.price.addItem(self.candles)
-        self.close_line = self.price.plot([], pen=pg.mkPen(ACCENT2, width=1.8),
+        self.close_line = self.price.plot([], pen=pg.mkPen(T.ACCENT2, width=1.8),
                                           connect="finite", name="收盘")
-        self.ma5 = self.price.plot([], pen=pg.mkPen("#C08A2E", width=1), connect="finite", name="MA5")
-        self.ma20 = self.price.plot([], pen=pg.mkPen(BLUE, width=1), connect="finite", name="MA20")
-        self.ma60 = self.price.plot([], pen=pg.mkPen(PURPLE, width=1), connect="finite", name="MA60")
-        self.vol_up = pg.BarGraphItem(x=[], height=[], width=0.62, brush=pg.mkBrush(214, 69, 69, 110))
-        self.vol_dn = pg.BarGraphItem(x=[], height=[], width=0.62, brush=pg.mkBrush(31, 157, 103, 110))
+        # 均线分类色：最多 3 条，低饱和（金 / 蓝 / 紫），不与涨跌红绿混用
+        self.ma5 = self.price.plot([], pen=pg.mkPen(T.GOLD, width=1), connect="finite", name="MA5")
+        self.ma20 = self.price.plot([], pen=pg.mkPen(T.BLUE, width=1), connect="finite", name="MA20")
+        self.ma60 = self.price.plot([], pen=pg.mkPen(T.PURPLE, width=1), connect="finite", name="MA60")
+        # 成交量 / MACD 柱与蜡烛同色：红涨绿跌，副图严格对齐主图（规范 §1.1）
+        up_brush = QColor(T.UP); up_brush.setAlpha(160)
+        dn_brush = QColor(T.DOWN); dn_brush.setAlpha(160)
+        self.vol_up = pg.BarGraphItem(x=[], height=[], width=0.62, brush=pg.mkBrush(up_brush))
+        self.vol_dn = pg.BarGraphItem(x=[], height=[], width=0.62, brush=pg.mkBrush(dn_brush))
         self.volume.addItem(self.vol_up)
         self.volume.addItem(self.vol_dn)
-        self.macd_up = pg.BarGraphItem(x=[], height=[], width=0.5, brush=pg.mkBrush(214, 69, 69, 110))
-        self.macd_dn = pg.BarGraphItem(x=[], height=[], width=0.5, brush=pg.mkBrush(31, 157, 103, 110))
+        self.macd_up = pg.BarGraphItem(x=[], height=[], width=0.5, brush=pg.mkBrush(up_brush))
+        self.macd_dn = pg.BarGraphItem(x=[], height=[], width=0.5, brush=pg.mkBrush(dn_brush))
         self.macd.addItem(self.macd_up)
         self.macd.addItem(self.macd_dn)
-        self.macd_line = self.macd.plot([], pen=pg.mkPen("#C08A2E", width=1), connect="finite")
-        self.signal_line = self.macd.plot([], pen=pg.mkPen(PURPLE, width=1), connect="finite")
+        self.macd_line = self.macd.plot([], pen=pg.mkPen(T.GOLD, width=1), connect="finite")
+        self.signal_line = self.macd.plot([], pen=pg.mkPen(T.PURPLE, width=1), connect="finite")
+        legend_bg = QColor(T.CARD); legend_bg.setAlpha(236)
         self.price.addLegend(offset=(8, 6), labelTextSize="8pt",
-                             brush=pg.mkBrush(255, 255, 255, 232), pen=pg.mkPen(BORDER))
+                             brush=pg.mkBrush(legend_bg), pen=pg.mkPen(T.BORDER))
         self._n = 0
         self._window = 120
         self._df = None
         self._dates = []
-        self._mode = "line"
-        self.set_mode("line")
+        self._mode = "candle"
+        self.set_mode("candle")  # 规范 §1.1：蜡烛图是默认主图
 
     def set_data(self, df):
         if df is None or len(df) < 5:
@@ -430,7 +377,7 @@ class KlineWidget(QWidget):
         self.ma5.setData(x, df["ma5"].to_numpy(float))
         self.ma20.setData(x, df["ma20"].to_numpy(float))
         self.ma60.setData(x, df["ma60"].to_numpy(float))
-        up = c >= o
+        up = c >= o  # 与蜡烛图同一判定：收 >= 开为红（阳），否则绿（阴）
         vol = df["volume"].to_numpy(float) / 1e4
         self.vol_up.setOpts(x=x[up], height=vol[up])
         self.vol_dn.setOpts(x=x[~up], height=vol[~up])
@@ -459,15 +406,15 @@ class KlineWidget(QWidget):
             axis.setTicks([[(i, self._dates[i][2:7]) for i in idxs]])
 
     def set_mode(self, mode: str):
-        """line = 收盘价折线；candle = 蜡烛图。默认折线。"""
-        self._mode = "candle" if str(mode).lower() == "candle" else "line"
+        """candle = 蜡烛图（默认）；line = 收盘价折线（仅趋势对比时选用）。"""
+        self._mode = "line" if str(mode).lower() == "line" else "candle"
         is_line = self._mode == "line"
         self.candles.setVisible(not is_line)
         self.close_line.setVisible(is_line)
         self.ma5.setVisible(not is_line)
         self.ma20.setVisible(True)
         self.ma60.setVisible(not is_line)
-        self.ma20.setPen(pg.mkPen(BLUE, width=1, style=Qt.DashLine if is_line else Qt.SolidLine))
+        self.ma20.setPen(pg.mkPen(T.BLUE, width=1, style=Qt.DashLine if is_line else Qt.SolidLine))
 
     def _set_y_ranges(self):
         if self._df is None:
@@ -516,8 +463,8 @@ class ChipChart(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         if not self._chips:
-            p.setPen(QPen(QColor(MUTED)))
-            p.setFont(QFont("Microsoft YaHei UI", 9))
+            p.setPen(QPen(QColor(T.MUTED)))
+            p.setFont(T.ui_font(9))
             p.drawText(QRectF(0, 0, w, h), Qt.AlignCenter, "等待筹码数据")
             return
         ml, mr, mt, mb = 44, 42, 22, 18
@@ -535,37 +482,37 @@ class ChipChart(QWidget):
         ph = (h - mt - mb) / max(1, n)
         bar_h = max(2.0, ph * 0.72)
         # 价格网格
-        p.setFont(QFont("Segoe UI", 8))
+        p.setFont(T.num_font(8))
         for k in range(5):
             v = hi - (hi - lo) * k / 4
             y = mt + (h - mt - mb) * k / 4
-            p.setPen(QPen(QColor("#E8EDF4"), 1, Qt.DashLine))
+            p.setPen(QPen(QColor(T.GRID), 1, Qt.DashLine))
             p.drawLine(QPointF(ml, y), QPointF(w - mr, y))
-            p.setPen(QPen(QColor(MUTED)))
+            p.setPen(QPen(QColor(T.MUTED)))
             p.drawText(QRectF(0, y - 8, ml - 5, 16), Qt.AlignRight | Qt.AlignVCenter, f"{v:.2f}")
         # 筹码条
         for c, wt in zip(centers, weights):
             y = mt + (hi - c) / (hi - lo) * (h - mt - mb)
             x2 = ml + (w - ml - mr) * min(1.0, float(wt) / maxw)
-            color = QColor(UP if c <= price else BLUE)
+            color = QColor(T.UP if c <= price else T.BLUE)
             color.setAlpha(170 if c <= price else 130)
             p.setPen(Qt.NoPen)
             p.setBrush(color)
             p.drawRect(QRectF(ml, y - bar_h / 2, max(1.0, x2 - ml), bar_h))
-        # 现价线
+        # 现价线（中性注释线：用主文字色，不占用涨跌语义色）
         y_price = mt + (hi - price) / (hi - lo) * (h - mt - mb)
-        p.setPen(QPen(QColor(ACCENT), 1.4, Qt.DashLine))
+        p.setPen(QPen(QColor(T.TEXT), 1.4, Qt.DashLine))
         p.drawLine(QPointF(ml, y_price), QPointF(w - mr + 4, y_price))
-        p.setPen(QPen(QColor(ACCENT)))
-        p.setFont(QFont("Segoe UI", 8, QFont.Bold))
+        p.setPen(QPen(QColor(T.TEXT)))
+        p.setFont(T.num_font(8, bold=True))
         p.drawText(QRectF(w - mr + 2, y_price - 9, mr - 2, 18), Qt.AlignLeft | Qt.AlignVCenter,
                    f"{price:.2f}")
-        # 图例
-        p.setFont(QFont("Microsoft YaHei UI", 8))
-        p.setPen(QPen(QColor(UP)))
-        p.drawText(QRectF(ml, 2, 90, 16), Qt.AlignLeft, "获利盘")
-        p.setPen(QPen(QColor(BLUE)))
-        p.drawText(QRectF(ml + 66, 2, 90, 16), Qt.AlignLeft, "套牢盘")
+        # 图例（附 ▲/▼ 符号，颜色不是唯一信息通道）
+        p.setFont(T.ui_font(8))
+        p.setPen(QPen(QColor(T.UP)))
+        p.drawText(QRectF(ml, 2, 90, 16), Qt.AlignLeft, "▲ 获利盘")
+        p.setPen(QPen(QColor(T.BLUE)))
+        p.drawText(QRectF(ml + 76, 2, 90, 16), Qt.AlignLeft, "▼ 套牢盘")
 
 
 class LineChart(QWidget):
@@ -573,18 +520,22 @@ class LineChart(QWidget):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        self.plot = pg.PlotWidget(background=PANEL2)
+        self.plot = pg.PlotWidget(background=T.CANVAS)
         self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
         self.plot.showGrid(x=False, y=True, alpha=0.12)
-        self.plot.getPlotItem().getAxis("left").setTextPen(pg.mkPen(MUTED))
-        self.plot.getPlotItem().getAxis("bottom").setTextPen(pg.mkPen(MUTED))
+        p = self.plot.getPlotItem()
+        for name in ("left", "bottom"):
+            p.getAxis(name).setPen(pg.mkPen(T.AXIS))
+            p.getAxis(name).setTextPen(pg.mkPen(T.MUTED))
+            p.getAxis(name).setTickFont(T.num_font(7))
         lay.addWidget(self.plot)
-        self._line = self.plot.plot([], pen=pg.mkPen(ACCENT, width=1.4))
-        self._base = self.plot.plot([], pen=pg.mkPen("#B8C5D6", width=1, style=Qt.DashLine))
+        self._line = self.plot.plot([], pen=pg.mkPen(T.ACCENT, width=1.4))
+        self._base = self.plot.plot([], pen=pg.mkPen(T.AXIS, width=1, style=Qt.DashLine))
         self.setMinimumHeight(150)
 
-    def set_series(self, values, baseline: float | None = None, color: str = ACCENT):
+    def set_series(self, values, baseline: float | None = None, color: str | None = None):
+        color = color or T.ACCENT
         vals = np.asarray(values, dtype=float)
         if vals.size == 0:
             return
@@ -620,22 +571,22 @@ class CalibrationChart(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         ml, mr, mt, mb = 38, 16, 12, 24
-        p.setPen(QPen(QColor("#DCE4EE"), 1))
-        p.setBrush(QColor("#FFFFFF"))
+        p.setPen(QPen(QColor(T.BORDER), 1))
+        p.setBrush(QColor(T.CARD))
         p.drawRect(QRectF(ml, mt, w - ml - mr, h - mt - mb))
-        p.setPen(QPen(QColor("#C9D5E4"), 1, Qt.DashLine))
+        p.setPen(QPen(QColor(T.AXIS), 1, Qt.DashLine))
         p.drawLine(QPointF(ml, h - mb), QPointF(w - mr, mt))
-        p.setPen(QPen(QColor(MUTED)))
-        p.setFont(QFont("Microsoft YaHei UI", 8))
+        p.setPen(QPen(QColor(T.MUTED)))
+        p.setFont(T.ui_font(8))
         p.drawText(QRectF(ml, h - mb + 4, w - ml - mr, 16), Qt.AlignCenter, "预测概率")
         p.drawText(QRectF(0, mt, ml - 4, h - mt - mb), Qt.AlignCenter, "实际")
         for d in self._data:
             x = ml + float(d["pred"]) * (w - ml - mr)
             y = h - mb - float(d["real"]) * (h - mt - mb)
-            p.setBrush(QColor(ACCENT))
+            p.setBrush(QColor(T.ACCENT))
             p.setPen(Qt.NoPen)
             p.drawEllipse(QPointF(x, y), max(3, min(6, 2 + d.get("n", 1) ** 0.5)), max(3, min(6, 2 + d.get("n", 1) ** 0.5)))
-        p.setPen(QPen(QColor(MUTED)))
-        p.setFont(QFont("Segoe UI", 7))
+        p.setPen(QPen(QColor(T.MUTED)))
+        p.setFont(T.num_font(7))
         p.drawText(QRectF(ml - 30, mt - 2, 28, 14), Qt.AlignRight, "1.0")
         p.drawText(QRectF(ml - 30, h - mb - 12, 28, 14), Qt.AlignRight, "0.0")

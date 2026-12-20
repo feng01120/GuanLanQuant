@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QListWi
 
 from ...config import INDICES
 from ...util import LOG_RING, calendar_events, money, pct, price
-from ..theme import ACCENT, BORDER, DOWN, FLAT, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Badge, Card
 from ..widgets.charts import Gauge, Sparkline
 from ..widgets.table import make_table, prepare_rows, set_cell
@@ -27,13 +27,13 @@ class IndexTile(QFrame):
         lay.setSpacing(0)
         top = QHBoxLayout()
         self.name = QLabel(name)
-        self.name.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.name.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         self.pct = Badge("--", "neutral")
         top.addWidget(self.name)
         top.addStretch(1)
         top.addWidget(self.pct)
         self.value = QLabel("--")
-        self.value.setStyleSheet(f"color:{TEXT}; font-size:23px; font-weight:700;")
+        self.value.setStyleSheet(f"color:{T.TEXT}; font-size:23px; font-weight:700;")
         self.value.setMinimumHeight(30)
         self.spark = Sparkline()
         self.spark.setFixedHeight(25)
@@ -47,15 +47,15 @@ class IndexTile(QFrame):
             tone = "up" if q.pct > 0 else "down" if q.pct < 0 else "neutral"
             self.pct.setText(pct(q.pct))
             self.pct.set_tone(tone)
-            self.value.setStyleSheet(f"color:{UP if q.pct > 0 else DOWN if q.pct < 0 else TEXT};"
+            self.value.setStyleSheet(f"color:{T.UP if q.pct > 0 else T.DOWN if q.pct < 0 else T.TEXT};"
                                      "font-size:23px; font-weight:700;")
         else:
             self.pct.setText("--")
             self.pct.set_tone("neutral")
-            self.value.setStyleSheet(f"color:{TEXT}; font-size:23px; font-weight:700;")
+            self.value.setStyleSheet(f"color:{T.TEXT}; font-size:23px; font-weight:700;")
         if bars is not None and len(bars) > 5:
             self.spark.set_data(bars["close"].tolist(),
-                                UP if bars["close"].iloc[-1] >= bars["close"].iloc[0] else DOWN)
+                                T.UP if bars["close"].iloc[-1] >= bars["close"].iloc[0] else T.DOWN)
 
 
 class BreadthBar(QWidget):
@@ -76,7 +76,7 @@ class BreadthBar(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         w, h = self.width(), self.height()
         x = 0
-        for val, color in ((self.up, UP), (self.flat, MUTED), (self.down, DOWN)):
+        for val, color in ((self.up, T.UP), (self.flat, T.MUTED), (self.down, T.DOWN)):
             seg = w * val / total
             p.setBrush(QColor(color))
             p.setPen(Qt.NoPen)
@@ -122,11 +122,11 @@ class DashboardPage(QWidget):
         ll.setSpacing(10)
         breadth_card = Card("市场宽度", "涨跌家数 · 情绪温度")
         self.up_lab = QLabel("上涨 --")
-        self.up_lab.setStyleSheet(f"color:{UP}; font-size:12px;")
+        self.up_lab.setStyleSheet(f"color:{T.UP}; font-size:12px;")
         self.down_lab = QLabel("下跌 --")
-        self.down_lab.setStyleSheet(f"color:{DOWN}; font-size:12px;")
+        self.down_lab.setStyleSheet(f"color:{T.DOWN}; font-size:12px;")
         self.flat_lab = QLabel("平盘 --")
-        self.flat_lab.setStyleSheet(f"color:{MUTED}; font-size:12px;")
+        self.flat_lab.setStyleSheet(f"color:{T.MUTED}; font-size:12px;")
         hb = QHBoxLayout()
         for w in (self.up_lab, self.flat_lab, self.down_lab):
             hb.addWidget(w)
@@ -139,18 +139,18 @@ class DashboardPage(QWidget):
         breadth_card.add(self.gauge)
         self.sent_label = QLabel("等待数据")
         self.sent_label.setWordWrap(True)
-        self.sent_label.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.sent_label.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         breadth_card.add(self.sent_label)
         ll.addWidget(breadth_card, 1)
 
         width_card = Card("成交与涨停", "流动性温度")
         self.amount_lab = QLabel("成交额 --")
-        self.amount_lab.setStyleSheet(f"color:{TEXT}; font-size:14px;")
+        self.amount_lab.setStyleSheet(f"color:{T.TEXT}; font-size:14px;")
         self.limit_lab = QLabel("涨停 -- / 跌停 --")
-        self.limit_lab.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.limit_lab.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         self.macro_lab = QLabel("宏观评分 --")
         self.macro_lab.setWordWrap(True)
-        self.macro_lab.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.macro_lab.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         width_card.add(self.amount_lab)
         width_card.add(self.limit_lab)
         width_card.add(self.macro_lab)
@@ -166,7 +166,7 @@ class DashboardPage(QWidget):
         center.add(self.table, 1)
         self.summary = QLabel("预热中…")
         self.summary.setWordWrap(True)
-        self.summary.setStyleSheet(f"color:{MUTED}; font-size:11px; border-top:1px solid {BORDER}; padding-top:7px;")
+        self.summary.setStyleSheet(f"color:{T.MUTED}; font-size:11px; border-top:1px solid {T.BORDER}; padding-top:7px;")
         center.add(self.summary)
         split.addWidget(center)
 
@@ -194,10 +194,10 @@ class DashboardPage(QWidget):
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(300)
         self.log.setFixedHeight(96)
-        self.log.setStyleSheet(f"font-size:11px; color:{MUTED};")
+        self.log.setStyleSheet(f"font-size:11px; color:{T.MUTED};")
         log_card.add(self.log)
         self.cycle_lab = QLabel("尚未校准")
-        self.cycle_lab.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.cycle_lab.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         log_card.add(self.cycle_lab)
         outer.addWidget(log_card)
 
@@ -253,8 +253,9 @@ class DashboardPage(QWidget):
             txt = f"{e['date'][5:]}  {e['title']}"
             sub = "（今日）" if days == 0 else (f"（{days}天后）" if days > 0 else "（已过）")
             item = QListWidgetItem(f"{txt} {sub}")
-            color = {"假期": "#E7C873", "政策": "#4C8DFF", "财报": "#8E7CC3",
-                     "交割": "#F0544F", "人文": "#2EC4B6", "制度": "#8CA0BE"}.get(e["kind"], MUTED)
+            # 分类色回到低饱和主题 token，红/绿不参与分类装饰
+            color = {"假期": T.WARN, "政策": T.ACCENT_TEXT, "财报": T.PURPLE,
+                     "交割": T.TEXT2, "人文": T.ACCENT2, "制度": T.MUTED}.get(e["kind"], T.MUTED)
             item.setForeground(QColor(color))
             item.setToolTip(e.get("impact", ""))
             self.cal.addItem(item)
@@ -264,7 +265,7 @@ class DashboardPage(QWidget):
             title = n.get("title", "")
             item = QListWidgetItem(f"{n.get('time', '')[5:16]}  {title}")
             score = n.get("score", 0)
-            item.setForeground(QColor(UP if score > 8 else DOWN if score < -8 else MUTED))
+            item.setForeground(QColor(T.UP if score > 8 else T.DOWN if score < -8 else T.MUTED))
             item.setData(Qt.UserRole, n.get("url", ""))
             item.setToolTip(title + "\n情绪 " + f"{score:+.0f}")
             self.news.addItem(item)
@@ -293,10 +294,10 @@ class DashboardPage(QWidget):
                 cur = float(qd.get("price", 0)) if qd else (q.price if q else 0)
                 pv = float(qd.get("pct", 0) or 0) if qd else (q.pct if q else 0)
                 set_cell(self.table, i, 1, price(cur) if cur else "--", align_right=True)
-                set_cell(self.table, i, 2, pct(pv), UP if pv > 0 else DOWN if pv < 0 else MUTED,
+                set_cell(self.table, i, 2, pct(pv), T.UP if pv > 0 else T.DOWN if pv < 0 else T.MUTED,
                          align_right=True)
                 total = r["fused"]["total"]
-                set_cell(self.table, i, 3, f"{total:+.0f}", UP if total > 0 else DOWN if total < 0 else MUTED,
+                set_cell(self.table, i, 3, f"{total:+.0f}", T.UP if total > 0 else T.DOWN if total < 0 else T.MUTED,
                          bold=True, align_right=True)
                 s1 = r["short"].get(1, {})
                 s2 = r["short"].get(2, {})
@@ -316,13 +317,13 @@ class DashboardPage(QWidget):
                 if qd:
                     set_cell(self.table, i, 1, price(qd.get("price", 0)), None, align_right=True)
                     pv = float(qd.get("pct", 0) or 0)
-                    set_cell(self.table, i, 2, pct(pv), UP if pv > 0 else DOWN if pv < 0 else MUTED,
+                    set_cell(self.table, i, 2, pct(pv), T.UP if pv > 0 else T.DOWN if pv < 0 else T.MUTED,
                              align_right=True)
                 else:
-                    set_cell(self.table, i, 1, "--", MUTED, align_right=True)
-                    set_cell(self.table, i, 2, "--", MUTED, align_right=True)
+                    set_cell(self.table, i, 1, "--", T.MUTED, align_right=True)
+                    set_cell(self.table, i, 2, "--", T.MUTED, align_right=True)
                 for c in range(3, 8):
-                    set_cell(self.table, i, c, "--", "#5B6B82", align_right=True)
+                    set_cell(self.table, i, c, "--", T.DISABLED, align_right=True)
         n = len([1 for s in symbols if s in self.market._analysis_cache])
         if n:
             rs = [self.market._analysis_cache[s][1] for s in symbols if s in self.market._analysis_cache]
@@ -333,8 +334,8 @@ class DashboardPage(QWidget):
             self.summary.setText("正在预热自选池；可到「个股」页立即分析单只标的。")
 
     def _color_signal(self, row, signal):
-        color = {"BULL": UP, "LEAN_BULL": "#E7A15A", "NEUTRAL": MUTED,
-                 "LEAN_BEAR": "#5FA8D3", "BEAR": DOWN}.get(signal, MUTED)
+        color = {"BULL": T.UP, "LEAN_BULL": T.WARN, "NEUTRAL": T.MUTED,
+                 "LEAN_BEAR": T.BLUE, "BEAR": T.DOWN}.get(signal, T.MUTED)
         item = self.table.item(row, 7)
         if item:
             item.setForeground(QColor(color))

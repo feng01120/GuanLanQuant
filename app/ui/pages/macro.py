@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QSplitter, QVBoxLayout, QWidget)
 
 from ...util import calendar_events, esc, money, pct
-from ..theme import ACCENT, ACCENT2, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Card, MetricCard
 from ..widgets.charts import Gauge, LineChart
 from ..widgets.table import make_table, prepare_rows, set_cell
@@ -34,14 +34,14 @@ class MacroPage(QWidget):
         head = QHBoxLayout()
         t = QLabel("宏观与人文")
         t.setMinimumHeight(21)
-        t.setStyleSheet(f"color:{TEXT}; font-size:14px; font-weight:600;")
+        t.setStyleSheet(f"color:{T.TEXT}; font-size:14px; font-weight:600;")
         head.addWidget(t)
         self.updated = QLabel("等待刷新")
-        self.updated.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.updated.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         head.addWidget(self.updated)
         head.addStretch(1)
         note = QLabel("官方数据 + 市场温度 + 人文日历，均为背景因子，不构成因果结论")
-        note.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        note.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         head.addWidget(note)
         outer.addLayout(head)
 
@@ -69,7 +69,7 @@ class MacroPage(QWidget):
         left.add(self.gauge)
         self.reasons = QLabel("等待数据…")
         self.reasons.setWordWrap(True)
-        self.reasons.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.reasons.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         self.reasons.setAlignment(Qt.AlignTop)
         left.add(self.reasons, 1)
         split.addWidget(left)
@@ -80,9 +80,9 @@ class MacroPage(QWidget):
         self.bond_chart = LineChart()
         self.bond_chart.setMinimumHeight(120)
         fx_lab = QLabel("USD/CNY")
-        fx_lab.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        fx_lab.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         bond_lab = QLabel("511010 国债ETF")
-        bond_lab.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        bond_lab.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         mid.add(fx_lab)
         mid.add(self.fx_chart, 1)
         mid.add(bond_lab)
@@ -104,7 +104,7 @@ class MacroPage(QWidget):
         self.sent_chart = LineChart()
         sent_card.add(self.sent_chart, 1)
         self.sent_note = QLabel("")
-        self.sent_note.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.sent_note.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         sent_card.add(self.sent_note)
         bottom.addWidget(sent_card)
 
@@ -174,27 +174,27 @@ class MacroPage(QWidget):
             latest = float(fx[-1]["value"])
             base = float(fx[max(0, len(fx) - 21)]["value"])
             chg = (latest / base - 1) * 100 if base else 0
-            self.cards["fx"].set(f"{latest:.4f}", UP if chg > 0 else DOWN,
+            self.cards["fx"].set(f"{latest:.4f}", T.UP if chg > 0 else T.DOWN,
                                  f"20日 {chg:+.2f}%")
-            self.fx_chart.set_series([float(x["value"]) for x in fx[-30:]], None, ACCENT)
+            self.fx_chart.set_series([float(x["value"]) for x in fx[-30:]], None, T.ACCENT)
         bond = ctx.get("macro").bond_close if ctx.get("macro") is not None else []
         if bond:
             latest = float(bond[-1])
             base = float(bond[max(0, len(bond) - 21)])
             chg = (latest / base - 1) * 100 if base else 0
             self.cards["bond"].set(f"{latest:.3f}", None, f"20日 {chg:+.2f}%")
-            self.bond_chart.set_series(bond[-30:], None, ACCENT2)
+            self.bond_chart.set_series(bond[-30:], None, T.ACCENT2)
 
         g = float(ctx.get("gold_pct", 0) or 0)
         o = float(ctx.get("oil_pct", 0) or 0)
         if ctx.get("gold_available", True):
-            self.cards["gold"].set(pct(g), UP if g > 0 else DOWN if g < 0 else MUTED, "避险温度")
+            self.cards["gold"].set(pct(g), T.UP if g > 0 else T.DOWN if g < 0 else T.MUTED, "避险温度")
         else:
-            self.cards["gold"].set("--", MUTED, "数据缺失")
+            self.cards["gold"].set("--", T.MUTED, "数据缺失")
         if ctx.get("oil_available", True):
-            self.cards["oil"].set(pct(o), UP if o > 0 else DOWN if o < 0 else MUTED, "成本与通胀")
+            self.cards["oil"].set(pct(o), T.UP if o > 0 else T.DOWN if o < 0 else T.MUTED, "成本与通胀")
         else:
-            self.cards["oil"].set("--", MUTED, "数据缺失")
+            self.cards["oil"].set("--", T.MUTED, "数据缺失")
         amount = float(ctx.get("amount_est", 0) or 0)
         self.cards["amount"].set(money(amount), None,
                                  f"分时进度 {ctx.get('progress', 0) * 100:.0f}%")
@@ -210,7 +210,7 @@ class MacroPage(QWidget):
             item = QListWidgetItem(text)
             item.setToolTip(ev.get("impact", ""))
             if d <= 2:
-                item.setForeground(QColor(ACCENT))
+                item.setForeground(QColor(T.ACCENT))
             self.cal.addItem(item)
 
     def apply_boards(self, boards):
@@ -219,18 +219,18 @@ class MacroPage(QWidget):
         prepare_rows(self.board_table, len(rows))
         for i, b in enumerate(rows):
             v = float(getattr(b, "pct", 0) or 0)
-            set_cell(self.board_table, i, 0, str(getattr(b, "name", "")), TEXT)
-            set_cell(self.board_table, i, 1, pct(v), UP if v > 0 else DOWN if v < 0 else MUTED,
+            set_cell(self.board_table, i, 0, str(getattr(b, "name", "")), T.TEXT)
+            set_cell(self.board_table, i, 1, pct(v), T.UP if v > 0 else T.DOWN if v < 0 else T.MUTED,
                      align_right=True, bold=True)
             amount = float(getattr(b, "amount", 0) or 0)
-            set_cell(self.board_table, i, 2, money(amount), MUTED, align_right=True)
-            set_cell(self.board_table, i, 3, str(getattr(b, "leader", ""))[:8], MUTED)
+            set_cell(self.board_table, i, 2, money(amount), T.MUTED, align_right=True)
+            set_cell(self.board_table, i, 3, str(getattr(b, "leader", ""))[:8], T.MUTED)
 
     def apply_history(self, hist):
         self._hist = hist or []
         vals = [float(h.get("score", 0)) for h in hist]
         if vals:
-            self.sent_chart.set_series(vals, 0.0, ACCENT)
+            self.sent_chart.set_series(vals, 0.0, T.ACCENT)
             self.sent_note.setText(f"共 {len(vals)} 次快照；当前情绪 {vals[-1]:+.1f}。"
                                    "情绪是反向指标的必要非充分条件，需结合宽度与量能。")
         else:

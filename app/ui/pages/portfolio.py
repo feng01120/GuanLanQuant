@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout
                                QWidget)
 
 from ...util import money, pct, price
-from ..theme import ACCENT, BORDER, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Card, MetricCard
 from ..widgets.charts import LineChart
 from ..widgets.table import make_table, prepare_rows, set_cell
@@ -36,10 +36,10 @@ class PortfolioPage(QWidget):
         head = QHBoxLayout()
         t = QLabel("模拟组合")
         t.setMinimumHeight(21)
-        t.setStyleSheet(f"color:{TEXT}; font-size:14px; font-weight:600;")
+        t.setStyleSheet(f"color:{T.TEXT}; font-size:14px; font-weight:600;")
         head.addWidget(t)
         self.updated = QLabel("纯本地模拟 · 不接实盘")
-        self.updated.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.updated.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         head.addWidget(self.updated)
         head.addStretch(1)
         refresh = QPushButton("刷新持仓")
@@ -98,7 +98,7 @@ class PortfolioPage(QWidget):
         pos_card.add_layout(bar)
         self.risk = QLabel("")
         self.risk.setWordWrap(True)
-        self.risk.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.risk.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         pos_card.add(self.risk)
         tl.addWidget(pos_card, 1)
 
@@ -139,7 +139,7 @@ class PortfolioPage(QWidget):
         row.addWidget(self.btn_orders)
         row.addStretch(1)
         note = QLabel("提示：高价股差额不足 1 手时股数为 0，属正常约束，可改为按金额记录。")
-        note.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        note.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         row.addWidget(note)
         bottom.add_layout(row)
         split.addWidget(bottom)
@@ -171,35 +171,35 @@ class PortfolioPage(QWidget):
         self.updated.setText(f"{len(pos)} 只持仓 · 更新 {datetime.now().strftime('%H:%M:%S')}")
         self.cards["mv"].set(money(ana["market_value"]))
         p = ana["pnl"]
-        self.cards["pnl"].set(money(p), UP if p > 0 else DOWN if p < 0 else MUTED,
+        self.cards["pnl"].set(money(p), T.UP if p > 0 else T.DOWN if p < 0 else T.MUTED,
                               f"{ana['pnl_pct']:+.2f}%")
         d = ana["day_pnl"]
-        self.cards["day"].set(money(d), UP if d > 0 else DOWN if d < 0 else MUTED,
+        self.cards["day"].set(money(d), T.UP if d > 0 else T.DOWN if d < 0 else T.MUTED,
                               f"{ana['day_pct']:+.2f}%")
         self.cards["vol"].set(f"{ana['vol_annual']:.1f}%")
-        self.cards["var"].set(money(-ana["var95"]), DOWN, "历史模拟，非保证")
-        self.cards["dd"].set(f"{ana['max_dd']:.1f}%", DOWN)
+        self.cards["var"].set(money(-ana["var95"]), T.DOWN, "历史模拟，非保证")
+        self.cards["dd"].set(f"{ana['max_dd']:.1f}%", T.DOWN)
         self.cards["conc"].set(f"{ana['concentration']:.1f}%",
-                               ACCENT if ana["concentration"] > 35 else None, "风险指标")
+                               T.ACCENT if ana["concentration"] > 35 else None, "风险指标")
         self.cards["sharpe"].set(f"{ana['sharpe']:.2f}")
 
         prepare_rows(self.table, len(pos))
         for i, x in enumerate(pos):
-            set_cell(self.table, i, 0, x["name"], TEXT, bold=True)
-            set_cell(self.table, i, 1, x["symbol"], MUTED)
+            set_cell(self.table, i, 0, x["name"], T.TEXT, bold=True)
+            set_cell(self.table, i, 1, x["symbol"], T.MUTED)
             set_cell(self.table, i, 2, f"{x['qty']:.0f}", None, align_right=True)
-            set_cell(self.table, i, 3, price(x["cost"]), MUTED, align_right=True)
-            set_cell(self.table, i, 4, price(x["price"]), TEXT, align_right=True)
+            set_cell(self.table, i, 3, price(x["cost"]), T.MUTED, align_right=True)
+            set_cell(self.table, i, 4, price(x["price"]), T.TEXT, align_right=True)
             set_cell(self.table, i, 5, money(x["market_value"]), None, align_right=True)
-            set_cell(self.table, i, 6, money(x["pnl"]), UP if x["pnl"] > 0 else DOWN, align_right=True)
-            set_cell(self.table, i, 7, pct(x["pnl_pct"]), UP if x["pnl_pct"] > 0 else DOWN,
+            set_cell(self.table, i, 6, money(x["pnl"]), T.UP if x["pnl"] > 0 else T.DOWN, align_right=True)
+            set_cell(self.table, i, 7, pct(x["pnl_pct"]), T.UP if x["pnl_pct"] > 0 else T.DOWN,
                      align_right=True)
             set_cell(self.table, i, 8, money(x["day_pnl"]),
-                     UP if x["day_pnl"] > 0 else DOWN if x["day_pnl"] < 0 else MUTED, align_right=True)
-            set_cell(self.table, i, 9, f"{x['weight'] * 100:.1f}%", MUTED, align_right=True)
+                     T.UP if x["day_pnl"] > 0 else T.DOWN if x["day_pnl"] < 0 else T.MUTED, align_right=True)
+            set_cell(self.table, i, 9, f"{x['weight'] * 100:.1f}%", T.MUTED, align_right=True)
         self.risk.setText("风险提示：" + "；".join(ana["risk_flags"]))
         if ana.get("curve"):
-            self.curve.set_series(ana["curve"], 1.0, ACCENT)
+            self.curve.set_series(ana["curve"], 1.0, T.ACCENT)
         self._apply_rebalance(reb)
         self.orders.clear()
         self.approve.setChecked(False)
@@ -207,17 +207,17 @@ class PortfolioPage(QWidget):
     def _apply_rebalance(self, reb):
         prepare_rows(self.reb, len(reb))
         for i, x in enumerate(reb):
-            set_cell(self.reb, i, 0, x["name"], TEXT, bold=True)
-            set_cell(self.reb, i, 1, f"{x['current']:.1f}%", MUTED, align_right=True)
+            set_cell(self.reb, i, 0, x["name"], T.TEXT, bold=True)
+            set_cell(self.reb, i, 1, f"{x['current']:.1f}%", T.MUTED, align_right=True)
             set_cell(self.reb, i, 2, f"{x['target']:.1f}%", None, align_right=True)
             dv = x["delta_value"]
-            set_cell(self.reb, i, 3, money(dv), UP if dv > 0 else DOWN if dv < 0 else MUTED,
+            set_cell(self.reb, i, 3, money(dv), T.UP if dv > 0 else T.DOWN if dv < 0 else T.MUTED,
                      align_right=True)
             ds = x["delta_shares"]
-            set_cell(self.reb, i, 4, f"{ds:+d}", UP if ds > 0 else DOWN if ds < 0 else MUTED,
+            set_cell(self.reb, i, 4, f"{ds:+d}", T.UP if ds > 0 else T.DOWN if ds < 0 else T.MUTED,
                      align_right=True)
-            set_cell(self.reb, i, 5, x["action"], UP if x["action"] == "买入" else DOWN
-                     if x["action"] == "卖出" else MUTED, bold=True)
+            set_cell(self.reb, i, 5, x["action"], T.UP if x["action"] == "买入" else T.DOWN
+                     if x["action"] == "卖出" else T.MUTED, bold=True)
         self._reb = reb
 
     def _select(self):

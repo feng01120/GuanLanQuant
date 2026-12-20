@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (QAbstractItemView, QHeaderView, QTableWidget,
                                QTableWidgetItem)
 
-from ..theme import MUTED, TEXT
+from .. import theme as T
 
 
 def make_table(headers: list[str], widths: list[int] | None = None, parent=None) -> QTableWidget:
@@ -39,7 +39,10 @@ def set_cell(t: QTableWidget, row: int, col: int, text: str, color: str | None =
     item.setText(str(text))
     if color:
         item.setForeground(QColor(color))
-    if bold:
+    if align_right:
+        # 数字列：等宽字体 + tabular numerals，纵向扫读时小数点对齐（研究台规范 §1.4）
+        item.setFont(T.num_font(8.6, bold=bold))
+    elif bold:
         f = item.font()
         f.setBold(True)
         item.setFont(f)

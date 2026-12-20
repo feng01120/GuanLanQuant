@@ -14,10 +14,11 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMessageBox, QSplashScreen
 
-from app.config import BUNDLE_DIR
+from app.config import BUNDLE_DIR, Settings
 from app.context import build_context
 from app.ui.main_window import MainWindow
-from app.ui.theme import ACCENT, BG, TEXT, apply_theme
+from app.ui import theme as T
+from app.ui.theme import apply_theme
 from app.util import hard_exit, log
 
 
@@ -33,9 +34,9 @@ def _icon(size: int = 128) -> QIcon:
     g.setColorAt(0, QColor("#1B2C47"))
     g.setColorAt(1, QColor("#0A1220"))
     p.setBrush(g)
-    p.setPen(QColor(ACCENT))
+    p.setPen(QColor(T.ACCENT))
     p.drawRoundedRect(2, 2, size - 4, size - 4, size * 0.18, size * 0.18)
-    p.setPen(QColor(ACCENT))
+    p.setPen(QColor(T.ACCENT))
     p.setFont(QFont("Microsoft YaHei UI", int(size * 0.42), QFont.Bold))
     p.drawText(pm.rect(), Qt.AlignCenter, "观")
     p.end()
@@ -44,16 +45,16 @@ def _icon(size: int = 128) -> QIcon:
 
 def _splash() -> QSplashScreen:
     pm = QPixmap(460, 240)
-    pm.fill(QColor(BG))
+    pm.fill(QColor(T.BG))
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
-    p.setPen(QColor(ACCENT))
+    p.setPen(QColor(T.ACCENT))
     p.setFont(QFont("Microsoft YaHei UI", 30, QFont.Bold))
     p.drawText(pm.rect().adjusted(0, 52, 0, 0), Qt.AlignHCenter, "观 澜")
-    p.setPen(QColor(TEXT))
+    p.setPen(QColor(T.TEXT))
     p.setFont(QFont("Microsoft YaHei UI", 12))
-    p.drawText(pm.rect().adjusted(0, 108, 0, 0), Qt.AlignHCenter, "QuantDesk · A股多维研判终端")
-    p.setPen(QColor("#8CA0BE"))
+    p.drawText(pm.rect().adjusted(0, 108, 0, 0), Qt.AlignHCenter, "QuantDesk · A 股研究台 · 只做 A 股")
+    p.setPen(QColor(T.MUTED))
     p.setFont(QFont("Microsoft YaHei UI", 9))
     p.drawText(pm.rect().adjusted(0, 140, 0, 0), Qt.AlignHCenter,
                "技术 / 资金 / 估值 / 情绪 / 宏观 / 人文")
@@ -70,7 +71,8 @@ def main() -> int:
     app.setApplicationName("观澜 QuantDesk")
     app.setOrganizationName("GuanLan")
     app.setWindowIcon(_icon())
-    apply_theme(app)
+    # 默认暗色；若用户在顶栏切过浅色，启动时读取 data/settings.json 的 theme
+    apply_theme(app, Settings().get("theme", "dark"))
 
     def hook(exc_type, exc, tb):
         log.error("未捕获异常:\n" + "".join(traceback.format_exception(exc_type, exc, tb)))

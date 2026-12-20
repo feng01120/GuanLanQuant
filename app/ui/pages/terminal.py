@@ -1,4 +1,4 @@
-"""专业终端：高密度 K 线工作区（折线/蜡烛 + 筹码 + 量能 + MACD）。"""
+"""研究台 · 行情工作区：高密度 K 线（默认蜡烛，可切折线对比）+ 筹码 + 量能 + MACD。"""
 from __future__ import annotations
 
 import pandas as pd
@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QButtonGroup, QComboBox, QFrame, QGridLayout, QHB
 from ...features import technical
 from ...features.chips import chip_distribution
 from ...util import money, pct, price
-from ..theme import ACCENT, BORDER, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Badge, Card, KeyValue
 from ..widgets.charts import ChipChart, KlineWidget
 from ..workers import FnWorker
@@ -85,16 +85,16 @@ class TerminalPage(QWidget):
         row = QHBoxLayout()
         row.setSpacing(9)
         self.name = QLabel("--")
-        self.name.setStyleSheet(f"color:{TEXT}; font-size:20px; font-weight:700;")
+        self.name.setStyleSheet(f"color:{T.TEXT}; font-size:20px; font-weight:700;")
         row.addWidget(self.name)
         self.code = QLabel("")
-        self.code.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.code.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         row.addWidget(self.code)
         self.industry = Badge("", "gold")
         row.addWidget(self.industry)
         row.addSpacing(6)
         self.price = QLabel("--")
-        self.price.setStyleSheet(f"color:{TEXT}; font-size:22px; font-weight:700;")
+        self.price.setStyleSheet(f"color:{T.TEXT}; font-size:22px; font-weight:700;")
         row.addWidget(self.price)
         self.chg = Badge("--", "neutral")
         row.addWidget(self.chg)
@@ -131,7 +131,7 @@ class TerminalPage(QWidget):
             metrics.addWidget(kv)
         metrics.addStretch(1)
         self.status = QLabel("等待加载")
-        self.status.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.status.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         metrics.addWidget(self.status)
         ql.addLayout(metrics)
         outer.addWidget(quote)
@@ -140,20 +140,22 @@ class TerminalPage(QWidget):
         split = QSplitter(Qt.Horizontal)
         split.setChildrenCollapsible(False)
 
-        chart_card = Card("价格与量能", "前复权 · 折线/蜡烛可切换")
+        chart_card = Card("价格与量能", "前复权 · 蜡烛为主，折线仅作趋势对比")
         ctl = QHBoxLayout()
         ctl.setSpacing(4)
         self.mode_group = QButtonGroup(self)
         self.mode_group.setExclusive(True)
-        self.b_line = QPushButton("折线")
         self.b_candle = QPushButton("蜡烛")
-        for i, b in enumerate((self.b_line, self.b_candle)):
+        self.b_line = QPushButton("折线")
+        for i, b in enumerate((self.b_candle, self.b_line)):
             b.setObjectName("Segment")
             b.setCheckable(True)
             b.setCursor(Qt.PointingHandCursor)
             self.mode_group.addButton(b, i)
             ctl.addWidget(b)
-        self.b_line.setChecked(True)
+        self.b_candle.setChecked(True)  # 规范 §1.1：蜡烛图是默认主图
+        self.b_candle.setToolTip("蜡烛图：红涨（空心）绿跌（实心），成交量柱同色对齐")
+        self.b_line.setToolTip("折线仅用于时间序列趋势对比")
         self.mode_group.idClicked.connect(self._mode_changed)
         chart_card.header.addLayout(ctl)
 
@@ -192,7 +194,7 @@ class TerminalPage(QWidget):
         note = QLabel("公开接口无逐笔筹码，本图用近 420 根日 K 的成交量按价格分箱、"
                       "半衰期 120 日加权估算；“主力筹码”不可还原。")
         note.setWordWrap(True)
-        note.setStyleSheet(f"color:{MUTED}; font-size:9px; border-top:1px solid {BORDER}; padding-top:6px;")
+        note.setStyleSheet(f"color:{T.MUTED}; font-size:9px; border-top:1px solid {T.BORDER}; padding-top:6px;")
         chip_card.add(note)
         split.addWidget(chip_card)
         split.setStretchFactor(0, 1)
@@ -314,7 +316,7 @@ class TerminalPage(QWidget):
         self.code.setText(f"{r['symbol']} · {r.get('industry', '') or '行业缺失'}")
         self.industry.setText(r.get("industry", "") or "行业缺失")
         self.price.setText(price(close))
-        color = UP if change > 0 else DOWN if change < 0 else TEXT
+        color = T.UP if change > 0 else T.DOWN if change < 0 else T.TEXT
         self.price.setStyleSheet(f"color:{color}; font-size:22px; font-weight:700;")
         self.chg.setText(pct(change))
         self.chg.set_tone("up" if change > 0 else "down" if change < 0 else "neutral")
@@ -328,7 +330,7 @@ class TerminalPage(QWidget):
         self.kv["市盈率"].set(f"{getattr(q, 'pe', 0):.1f}" if q else "--")
         total = r.get("fused", {}).get("total")
         self.kv["综合"].set(f"{total:+.1f}" if total is not None else "--",
-                            UP if (total or 0) > 0 else DOWN if (total or 0) < 0 else TEXT)
+                            T.UP if (total or 0) > 0 else T.DOWN if (total or 0) < 0 else T.TEXT)
         self.status.setText(f"{r['updated'][11:16]} 更新 · {r['market_phase']} · "
                             f"截至 {r['snapshot'].get('date', '')}")
 
@@ -337,7 +339,7 @@ class TerminalPage(QWidget):
 
     # ------------------------------------------------------------------ 图表
     def _mode_changed(self, idx: int):
-        self.kline.set_mode("line" if idx == 0 else "candle")
+        self.kline.set_mode("candle" if idx == 0 else "line")
 
     def _window(self) -> int:
         return WINDOWS[max(0, self.rng.currentIndex())][1]
@@ -371,7 +373,7 @@ class TerminalPage(QWidget):
             for kv in self.ck.values():
                 kv.set("--")
             return
-        self.ck["收盘获利"].set(f"{chips['profit_ratio'] * 100:.1f}%", UP)
+        self.ck["收盘获利"].set(f"{chips['profit_ratio'] * 100:.1f}%", T.UP)
         self.ck["平均成本"].set(price(chips["avg_cost"]))
         self.ck["90% 区间"].set(f"{price(chips['p5'])} ~ {price(chips['p95'])}")
         self.ck["集中度"].set(f"{chips['concentration']:.1f}%")

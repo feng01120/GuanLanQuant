@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QSplitter, QTextBrowser, QVBoxLayout, QWidget)
 
 from ...util import esc, pct, price
-from ..theme import ACCENT, BORDER, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Badge, Card, MetricCard
 from ..widgets.table import make_table, prepare_rows, set_cell
 from ..workers import FnWorker
@@ -37,11 +37,11 @@ class RecommendPage(QWidget):
         self.phase = Badge("等待数据", "neutral")
         head.addWidget(self.phase)
         self.date_lbl = QLabel("数据截至 --")
-        self.date_lbl.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.date_lbl.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         head.addWidget(self.date_lbl)
         head.addStretch(1)
         self.status = QLabel("收盘后生成市场复盘与 3 日概率候选")
-        self.status.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.status.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         head.addWidget(self.status)
         self.refresh_btn = QPushButton("生成 / 刷新")
         self.refresh_btn.setObjectName("Primary")
@@ -53,8 +53,8 @@ class RecommendPage(QWidget):
         self.summary.setWordWrap(True)
         self.summary.setObjectName("Panel")
         self.summary.setStyleSheet(
-            f"background:#FFFFFF; border:1px solid {BORDER}; border-left:3px solid {ACCENT};"
-            f" border-radius:8px; padding:9px 12px; color:{TEXT}; font-size:10.5px;")
+            f"background:{T.CARD}; border:1px solid {T.BORDER}; border-left:3px solid {T.ACCENT};"
+            f" border-radius:6px; padding:9px 12px; color:{T.TEXT}; font-size:10.5px;")
         root.addWidget(self.summary)
 
         metrics = QHBoxLayout()
@@ -84,7 +84,7 @@ class RecommendPage(QWidget):
         self.pick_note = QLabel("")
         self.pick_note.setWordWrap(True)
         self.pick_note.setStyleSheet(
-            f"background:#FFF8E8; border-left:3px solid {ACCENT}; color:{TEXT};"
+            f"background:{T.NOTICE_BG}; border-left:3px solid {T.WARN}; color:{T.TEXT};"
             " padding:6px 9px; font-size:10px;")
         self.pick_note.setVisible(False)
         self.pick_card.add(self.pick_note)
@@ -96,7 +96,7 @@ class RecommendPage(QWidget):
         self.pick_table.doubleClicked.connect(self._open_row)
         self.pick_card.add(self.pick_table, 1)
         self.stats_lbl = QLabel("等待生成")
-        self.stats_lbl.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.stats_lbl.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         self.pick_card.add(self.stats_lbl)
         ll.addWidget(self.pick_card, 1)
 
@@ -108,7 +108,7 @@ class RecommendPage(QWidget):
         self.sector_table.setMinimumHeight(210)
         self.sector_card.add(self.sector_table, 1)
         self.sector_note = QLabel("热门板块用于解释当日资金方向，不直接等同于荐股方向。")
-        self.sector_note.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.sector_note.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         self.sector_card.add(self.sector_note)
         ll.addWidget(self.sector_card, 1)
         split.addWidget(left)
@@ -140,11 +140,11 @@ class RecommendPage(QWidget):
     # ------------------------------------------------------------------
     def _set_loading_text(self):
         self.recap.setHtml(
-            f"<div style='color:{MUTED}; font-size:10pt; line-height:1.7'>"
+            f"<div style='color:{T.MUTED}; font-size:10pt; line-height:1.7'>"
             "正在生成收盘复盘。<br>首次加载会读取指数、板块、全市场成交额榜与候选股 K 线，"
             "通常需要 20–60 秒；完整结果缓存 30 分钟，接口异常时使用 5 分钟短缓存。</div>")
         self.method.setHtml(
-            f"<div style='color:{MUTED}; font-size:10pt; line-height:1.7'>"
+            f"<div style='color:{T.MUTED}; font-size:10pt; line-height:1.7'>"
             "等待模型结果。<br>页面会显示候选股的 3 日估算概率、历史类比区间与风险标签。</div>")
 
     # ------------------------------------------------------------------
@@ -173,8 +173,8 @@ class RecommendPage(QWidget):
         self.status.setText(f"生成失败：{msg}")
         self.summary.setText(f"生成失败：{msg}")
         self.summary.setStyleSheet(
-            f"background:#FFFFFF; border:1px solid {BORDER}; border-left:3px solid {DOWN};"
-            f" border-radius:8px; padding:9px 12px; color:{TEXT}; font-size:10.5px;")
+            f"background:{T.CARD}; border:1px solid {T.BORDER}; border-left:3px solid {T.DOWN};"
+            f" border-radius:6px; padding:9px 12px; color:{T.TEXT}; font-size:10.5px;")
 
     # ------------------------------------------------------------------
     def apply(self, data: dict):
@@ -197,34 +197,34 @@ class RecommendPage(QWidget):
                                if data.get("data_quality") != "ok" else "")))
         if market.get("weak"):
             self.summary.setStyleSheet(
-                f"background:#FFF7F7; border:1px solid #F0C9C9; border-left:3px solid {DOWN};"
-                f" border-radius:8px; padding:9px 12px; color:{TEXT}; font-size:10.5px;")
+                f"background:{T.DOWN_TINT_BG}; border:1px solid {T.DOWN_TINT_BORDER}; border-left:3px solid {T.DOWN};"
+                f" border-radius:6px; padding:9px 12px; color:{T.TEXT}; font-size:10.5px;")
         else:
             self.summary.setStyleSheet(
-                f"background:#FFFFFF; border:1px solid {BORDER}; border-left:3px solid {ACCENT};"
-                f" border-radius:8px; padding:9px 12px; color:{TEXT}; font-size:10.5px;")
+                f"background:{T.CARD}; border:1px solid {T.BORDER}; border-left:3px solid {T.ACCENT};"
+                f" border-radius:6px; padding:9px 12px; color:{T.TEXT}; font-size:10.5px;")
 
         idx = (market.get("indices") or [{}])[0]
         self.m_index.set(
             pct(idx.get("pct", 0.0)),
-            UP if idx.get("pct", 0) > 0 else DOWN if idx.get("pct", 0) < 0 else MUTED,
+            T.UP if idx.get("pct", 0) > 0 else T.DOWN if idx.get("pct", 0) < 0 else T.MUTED,
             idx.get("name", "上证指数"))
         if market.get("breadth_missing"):
-            self.m_breadth.set("—", MUTED, "涨跌家数接口暂缺")
+            self.m_breadth.set("—", T.MUTED, "涨跌家数接口暂缺")
         else:
             self.m_breadth.set(f"{market.get('up', 0)} / {market.get('down', 0)}",
-                               TEXT, "上涨 / 下跌")
+                               T.TEXT, "上涨 / 下跌")
         amount = float(market.get("amount") or 0)
         if amount <= 0:
-            self.m_amount.set("—", MUTED, "成交额接口暂缺")
+            self.m_amount.set("—", T.MUTED, "成交额接口暂缺")
         else:
             self.m_amount.set(f"{amount / 10000:.2f} 万亿" if amount >= 10000 else f"{amount:.0f} 亿",
-                              TEXT, f"20日均量 {market.get('amount_ratio', 0) * 100:.0f}%"
+                              T.TEXT, f"20日均量 {market.get('amount_ratio', 0) * 100:.0f}%"
                               if market.get("amount_ratio") else "20日均量暂缺")
         self.m_limit.set(f"{market.get('limit_up', 0)} / {market.get('limit_down', 0)}",
-                         UP if market.get("limit_up", 0) > market.get("limit_down", 0)
-                         else DOWN if market.get("limit_down", 0) > market.get("limit_up", 0)
-                         else MUTED, "涨停 / 跌停")
+                         T.UP if market.get("limit_up", 0) > market.get("limit_down", 0)
+                         else T.DOWN if market.get("limit_down", 0) > market.get("limit_up", 0)
+                         else T.MUTED, "涨停 / 跌停")
 
         self._render_picks(data.get("picks") or [], stats)
         self._render_sectors(data.get("sectors") or [])
@@ -236,23 +236,23 @@ class RecommendPage(QWidget):
         for row, x in enumerate(picks):
             tip = "理由：\n- " + "\n- ".join(x.get("reasons") or []) + \
                   "\n\n风险：\n- " + "\n- ".join(x.get("risks") or [])
-            set_cell(self.pick_table, row, 0, x["symbol"], MUTED, tooltip=tip)
-            set_cell(self.pick_table, row, 1, x["name"], TEXT, bold=True, tooltip=tip)
-            set_cell(self.pick_table, row, 2, x.get("industry") or "行业缺失", MUTED)
-            set_cell(self.pick_table, row, 3, price(x.get("price", 0)), TEXT, align_right=True)
+            set_cell(self.pick_table, row, 0, x["symbol"], T.MUTED, tooltip=tip)
+            set_cell(self.pick_table, row, 1, x["name"], T.TEXT, bold=True, tooltip=tip)
+            set_cell(self.pick_table, row, 2, x.get("industry") or "行业缺失", T.MUTED)
+            set_cell(self.pick_table, row, 3, price(x.get("price", 0)), T.TEXT, align_right=True)
             prob = float(x.get("prob3") or 0)
-            color = ACCENT if prob >= 0.45 else TEXT if prob >= 0.35 else MUTED
+            color = T.ACCENT if prob >= 0.45 else T.TEXT if prob >= 0.35 else T.MUTED
             set_cell(self.pick_table, row, 4, f"{prob * 100:.1f}%", color, bold=True,
                      align_right=True, tooltip=tip)
             set_cell(self.pick_table, row, 5, f"{x.get('med3', 0) * 100:+.2f}%",
-                     UP if x.get("med3", 0) > 0 else DOWN if x.get("med3", 0) < 0 else MUTED,
+                     T.UP if x.get("med3", 0) > 0 else T.DOWN if x.get("med3", 0) < 0 else T.MUTED,
                      align_right=True)
             set_cell(self.pick_table, row, 6,
                      f"{x.get('q25', 0) * 100:+.1f}% ~ {x.get('q75', 0) * 100:+.1f}%",
-                     MUTED, align_right=True)
+                     T.MUTED, align_right=True)
             grade = x.get("grade") or "观察"
             set_cell(self.pick_table, row, 7, grade,
-                     ACCENT if grade == "重点关注" else MUTED, bold=grade != "弱信号",
+                     T.ACCENT if grade == "重点关注" else T.MUTED, bold=grade != "弱信号",
                      tooltip=tip)
             self.pick_table.setRowHeight(row, 30)
         note = stats.get("note") or ""
@@ -280,15 +280,15 @@ class RecommendPage(QWidget):
         self.sector_note.setText(note)
         for row, s in enumerate(sectors):
             tip = f"龙头：{s.get('leader', '--')}\n研判：{s.get('comment', '')}"
-            set_cell(self.sector_table, row, 0, str(s.get("rank", row + 1)), MUTED)
-            set_cell(self.sector_table, row, 1, s.get("name", ""), TEXT, bold=True, tooltip=tip)
+            set_cell(self.sector_table, row, 0, str(s.get("rank", row + 1)), T.MUTED)
+            set_cell(self.sector_table, row, 1, s.get("name", ""), T.TEXT, bold=True, tooltip=tip)
             p = float(s.get("pct") or 0)
-            set_cell(self.sector_table, row, 2, pct(p), UP if p > 0 else DOWN if p < 0 else MUTED,
+            set_cell(self.sector_table, row, 2, pct(p), T.UP if p > 0 else T.DOWN if p < 0 else T.MUTED,
                      bold=True, align_right=True)
             set_cell(self.sector_table, row, 3,
                      str(s.get("updown_text") or f"{s.get('up', 0)}/{s.get('down', 0)}"),
-                     MUTED, align_right=True)
-            set_cell(self.sector_table, row, 4, s.get("comment", ""), MUTED, tooltip=tip)
+                     T.MUTED, align_right=True)
+            set_cell(self.sector_table, row, 4, s.get("comment", ""), T.MUTED, tooltip=tip)
             self.sector_table.setRowHeight(row, 30)
 
     def _render_recap(self, data: dict):
@@ -297,20 +297,20 @@ class RecommendPage(QWidget):
         for item in data.get("recap") or []:
             rows.append(
                 f"<div style='margin:0 0 7px 0'>"
-                f"<span style='color:{MUTED}; font-size:9.5pt'>{esc(item.get('label', ''))}</span><br>"
-                f"<span style='color:{TEXT}; font-size:10pt'>{esc(item.get('text', ''))}</span></div>")
+                f"<span style='color:{T.MUTED}; font-size:9.5pt'>{esc(item.get('label', ''))}</span><br>"
+                f"<span style='color:{T.TEXT}; font-size:10pt'>{esc(item.get('text', ''))}</span></div>")
         risk = esc(market.get("risk_text", ""))
-        risk_color = DOWN if market.get("weak") else ACCENT
+        risk_color = T.DOWN if market.get("weak") else T.ACCENT
         html = "".join(rows) + (
-            f"<div style='margin-top:8px; padding-top:8px; border-top:1px solid {BORDER};"
+            f"<div style='margin-top:8px; padding-top:8px; border-top:1px solid {T.BORDER};"
             f" color:{risk_color}; font-size:9.5pt; line-height:1.55'>{risk}</div>")
         self.recap.setHtml(f"<div style='line-height:1.55'>{html}</div>")
 
         method = esc(data.get("method") or "").replace("\n", "<br>")
         note = esc(data.get("disclaimer", ""))
         self.method.setHtml(
-            f"<div style='color:{TEXT}; font-size:9.5pt; line-height:1.7'>{method}</div>"
-            f"<div style='margin-top:8px; color:{ACCENT}; font-size:9.5pt'>{note}</div>")
+            f"<div style='color:{T.TEXT}; font-size:9.5pt; line-height:1.7'>{method}</div>"
+            f"<div style='margin-top:8px; color:{T.ACCENT_TEXT}; font-size:9.5pt'>{note}</div>")
 
     # ------------------------------------------------------------------
     def _open_row(self, index):

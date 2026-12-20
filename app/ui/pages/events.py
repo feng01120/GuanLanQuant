@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QHeaderView, QLabel, QPushButton, QS
                                QVBoxLayout, QWidget)
 
 from ...util import pct
-from ..theme import ACCENT, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Badge
 from ..widgets.table import make_table, prepare_rows, set_cell
 from ..workers import FnWorker
@@ -35,16 +35,16 @@ class EventsPage(QWidget):
         head = QHBoxLayout()
         head.setSpacing(9)
         self.name = QLabel("公告事件")
-        self.name.setStyleSheet(f"color:{TEXT}; font-size:20px; font-weight:700;")
+        self.name.setStyleSheet(f"color:{T.TEXT}; font-size:20px; font-weight:700;")
         head.addWidget(self.name)
         self.code = QLabel("")
-        self.code.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.code.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         head.addWidget(self.code)
         self.badge = Badge("等待标的", "neutral")
         head.addWidget(self.badge)
         head.addStretch(1)
         self.status = QLabel("从 K 线终端或个股研究页选择标的后自动同步")
-        self.status.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.status.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         head.addWidget(self.status)
         self.btn = QPushButton("刷新")
         self.btn.setObjectName("Ghost")
@@ -60,7 +60,7 @@ class EventsPage(QWidget):
         ll.setContentsMargins(0, 0, 8, 0)
         ll.setSpacing(6)
         t1 = QLabel("交易所公告")
-        t1.setStyleSheet(f"color:{TEXT}; font-size:12px; font-weight:600;")
+        t1.setStyleSheet(f"color:{T.TEXT}; font-size:12px; font-weight:600;")
         ll.addWidget(t1)
         self.ann_table = make_table(["日期", "公告标题"], [104, 480])
         self.ann_table.setWordWrap(True)
@@ -71,7 +71,7 @@ class EventsPage(QWidget):
         self.ann_table.cellDoubleClicked.connect(self._open_ann)
         ll.addWidget(self.ann_table, 1)
         self.ann_note = QLabel("来源：东方财富公告 / 巨潮资讯；双击标题打开原文。")
-        self.ann_note.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.ann_note.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         ll.addWidget(self.ann_note)
         split.addWidget(left)
 
@@ -80,7 +80,7 @@ class EventsPage(QWidget):
         rl.setContentsMargins(8, 0, 0, 0)
         rl.setSpacing(6)
         t2 = QLabel("市场资讯与情绪")
-        t2.setStyleSheet(f"color:{TEXT}; font-size:12px; font-weight:600;")
+        t2.setStyleSheet(f"color:{T.TEXT}; font-size:12px; font-weight:600;")
         rl.addWidget(t2)
         self.news_table = make_table(["时间", "资讯", "情绪"], [90, 420, 54])
         self.news_table.setWordWrap(True)
@@ -93,7 +93,7 @@ class EventsPage(QWidget):
         self.news_table.setColumnWidth(2, 54)
         rl.addWidget(self.news_table, 1)
         self.news_note = QLabel("全市场资讯，非个股专属；情绪为本地词典打分，仅作事件强弱的辅助参考。")
-        self.news_note.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.news_note.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         rl.addWidget(self.news_note)
         split.addWidget(right)
         split.setSizes([600, 640])
@@ -177,18 +177,18 @@ class EventsPage(QWidget):
 
         prepare_rows(self.ann_table, len(anns))
         for i, a in enumerate(anns):
-            set_cell(self.ann_table, i, 0, a.time[:10], MUTED)
+            set_cell(self.ann_table, i, 0, a.time[:10], T.MUTED)
             set_cell(self.ann_table, i, 1, a.title)
             self.ann_table.item(i, 1).setData(Qt.UserRole, a.url)
             self.ann_table.setRowHeight(i, 36)
 
         prepare_rows(self.news_table, len(news))
         for i, n in enumerate(news):
-            set_cell(self.news_table, i, 0, n.get("time", "")[5:16], MUTED)
+            set_cell(self.news_table, i, 0, n.get("time", "")[5:16], T.MUTED)
             set_cell(self.news_table, i, 1, n.get("title", ""))
             score = float(n.get("score", 0))
             set_cell(self.news_table, i, 2, f"{score:+.0f}",
-                     UP if score > 10 else DOWN if score < -10 else MUTED, align_right=True)
+                     T.UP if score > 10 else T.DOWN if score < -10 else T.MUTED, align_right=True)
             self.news_table.item(i, 1).setToolTip(
                 f"情绪 {score:+.0f}｜{', '.join(n.get('tags', []))}")
             self.news_table.setRowHeight(i, 36)

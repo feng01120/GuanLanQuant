@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel, QMes
 
 from ...config import REPORT_DIR
 from ...research import report
-from ..theme import ACCENT, BORDER, MUTED, TEXT
+from .. import theme as T
 from ..widgets.base import Card
 from ..workers import FnWorker
 
@@ -32,7 +32,7 @@ class ReportPage(QWidget):
         head = QHBoxLayout()
         t = QLabel("研报中心")
         t.setMinimumHeight(21)
-        t.setStyleSheet(f"color:{TEXT}; font-size:14px; font-weight:600;")
+        t.setStyleSheet(f"color:{T.TEXT}; font-size:14px; font-weight:600;")
         head.addWidget(t)
         self.combo = QComboBox()
         self.combo.setMinimumWidth(190)
@@ -51,17 +51,17 @@ class ReportPage(QWidget):
         head.addWidget(self.pdf)
         head.addStretch(1)
         self.hint = QLabel("报告保存到 reports/，内容仅用于研究")
-        self.hint.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.hint.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         head.addWidget(self.hint)
         outer.addLayout(head)
 
         card = Card("报告预览", "浅色版式，便于打印")
         self.preview = QTextBrowser()
         self.preview.setOpenExternalLinks(True)
-        self.preview.setFont(QFont("Microsoft YaHei UI", 10))
+        self.preview.setFont(T.ui_font(10))
         self.preview.setStyleSheet(
-            f"QTextBrowser{{background:#FBFBF8;color:#1C2833;border:1px solid {BORDER};"
-            "border-radius:6px;padding:4px;}}")
+            f"QTextBrowser{{background:#FBFBF8;color:#1C2833;border:1px solid {T.BORDER};"
+            "border-radius:6px;padding:4px;}")  # 报告预览刻意保留浅色纸面（便于打印）
         card.add(self.preview, 1)
         outer.addWidget(card, 1)
 
@@ -156,7 +156,7 @@ class ReportPage(QWidget):
         if not path:
             return
         doc = QTextDocument()
-        doc.setDefaultFont(QFont("Microsoft YaHei UI", 10))
+        doc.setDefaultFont(T.ui_font(10))
         doc.setHtml(report.build_print_html(self._data))
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)

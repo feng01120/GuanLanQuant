@@ -6,7 +6,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QFont
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout,
                                QWidget)
 
-from ..theme import ACCENT, BORDER, DOWN, FLAT, MUTED, TEXT, UP
+from .. import theme as T
 
 
 class Card(QFrame):
@@ -58,6 +58,7 @@ class MetricCard(QFrame):
         self.label.setObjectName("MetricLabel")
         self.value = QLabel(value)
         self.value.setObjectName("MetricValue")
+        self.value.setFont(T.num_font(13, bold=True))  # 数字等宽 + tnum
         self.sub = QLabel(sub)
         self.sub.setObjectName("MetricSub")
         lay.addWidget(self.label)
@@ -109,18 +110,18 @@ class ScoreBar(QWidget):
         w, h = self.width(), self.height()
         label_w = 58 if self._label else 0
         if self._label:
-            p.setPen(QPen(QColor(MUTED)))
-            p.setFont(QFont("Microsoft YaHei UI", 8))
+            p.setPen(QPen(QColor(T.MUTED)))
+            p.setFont(T.ui_font(8))
             p.drawText(QRectF(0, 0, label_w - 6, h), Qt.AlignVCenter | Qt.AlignLeft, self._label)
         x0, x1 = label_w, w - 34
         mid = (x0 + x1) / 2
-        p.setPen(QPen(QColor(BORDER), 1))
+        p.setPen(QPen(QColor(T.BORDER), 1))
         p.drawLine(int(x0), int(h / 2), int(x1), int(h / 2))
-        p.setPen(QPen(QColor("#CBD5E1"), 1))
+        p.setPen(QPen(QColor(T.BORDER_STRONG), 1))
         p.drawLine(int(mid), 3, int(mid), h - 3)
         half = (x1 - x0) / 2
         v = self._value
-        color = QColor(UP if v > 0 else DOWN if v < 0 else FLAT)
+        color = QColor(T.UP if v > 0 else T.DOWN if v < 0 else T.FLAT)
         color.setAlpha(200)
         if abs(v) > 0.5:
             bar_w = abs(v) / 100 * half
@@ -128,8 +129,8 @@ class ScoreBar(QWidget):
             p.setBrush(color)
             p.setPen(Qt.NoPen)
             p.drawRoundedRect(rect, 4, 4)
-        p.setPen(QPen(QColor(TEXT if abs(v) > 0.5 else MUTED)))
-        p.setFont(QFont("Segoe UI", 9, QFont.Bold))
+        p.setPen(QPen(QColor(T.TEXT if abs(v) > 0.5 else T.MUTED)))
+        p.setFont(T.num_font(9, bold=True))
         p.drawText(QRectF(w - 34, 0, 34, h), Qt.AlignVCenter | Qt.AlignRight, f"{v:+.0f}")
 
 
@@ -140,9 +141,10 @@ class KeyValue(QWidget):
         lay.setContentsMargins(0, 1, 0, 1)
         lay.setSpacing(6)
         self.k = QLabel(key)
-        self.k.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.k.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         self.v = QLabel(value)
-        self.v.setStyleSheet(f"color:{TEXT}; font-size:11px;")
+        self.v.setFont(T.num_font(8.5))
+        self.v.setStyleSheet(f"color:{T.TEXT}; font-size:11px;")
         self.v.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         lay.addWidget(self.k)
         lay.addStretch(1)
@@ -156,7 +158,7 @@ class KeyValue(QWidget):
 
 def muted(text: str, size: int = 11) -> QLabel:
     lab = QLabel(text)
-    lab.setStyleSheet(f"color:{MUTED}; font-size:{size}px;")
+    lab.setStyleSheet(f"color:{T.MUTED}; font-size:{size}px;")
     lab.setWordWrap(True)
     return lab
 
@@ -164,5 +166,5 @@ def muted(text: str, size: int = 11) -> QLabel:
 def accent_line() -> QFrame:
     line = QFrame()
     line.setFixedHeight(2)
-    line.setStyleSheet(f"background:{ACCENT}; border:none;")
+    line.setStyleSheet(f"background:{T.ACCENT}; border:none;")
     return line

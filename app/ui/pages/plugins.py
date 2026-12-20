@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QPlainTextEdit,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ...util import LOG_RING
-from ..theme import ACCENT, ACCENT2, BORDER, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Badge, Card, MetricCard
 from ..workers import FnWorker
 
@@ -17,19 +17,19 @@ class PluginCard(Card):
         self.m = m
         self.body.setSpacing(4)
         version = QLabel(f"{m.id} · v{m.version} · priority {m.priority}")
-        version.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        version.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         self.add(version)
         desc = QLabel(m.description or "（无描述）")
         desc.setWordWrap(True)
-        desc.setStyleSheet(f"color:{TEXT}; font-size:11px;")
+        desc.setStyleSheet(f"color:{T.TEXT}; font-size:11px;")
         self.add(desc)
         caps = " ".join(f"#{c}" for c in m.capabilities[:6])
         cap_label = QLabel(caps or "无能力声明")
         cap_label.setWordWrap(True)
-        cap_label.setStyleSheet(f"color:{ACCENT2}; font-size:9px;")
+        cap_label.setStyleSheet(f"color:{T.ACCENT2}; font-size:9px;")
         self.add(cap_label)
         auth = QLabel(f"authority: {m.authority} · endpoints: {len(m.endpoints)}")
-        auth.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        auth.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         self.add(auth)
         row = QHBoxLayout()
         self.badge = Badge("未检查", "neutral")
@@ -39,7 +39,7 @@ class PluginCard(Card):
             self.badge.set_tone("up")
             err = QLabel(m.load_error)
             err.setWordWrap(True)
-            err.setStyleSheet(f"color:{DOWN}; font-size:9px;")
+            err.setStyleSheet(f"color:{T.DOWN}; font-size:9px;")
             self.add(err)
         elif health:
             self.set_health(health)
@@ -48,7 +48,7 @@ class PluginCard(Card):
             self.badge.set_tone("down")
         row.addStretch(1)
         self.lat = QLabel("")
-        self.lat.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.lat.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         row.addWidget(self.lat)
         self.add_layout(row)
 
@@ -76,11 +76,11 @@ class PluginsPage(QWidget):
         head = QHBoxLayout()
         t = QLabel("插件生态")
         t.setMinimumHeight(21)
-        t.setStyleSheet(f"color:{TEXT}; font-size:14px; font-weight:600;")
+        t.setStyleSheet(f"color:{T.TEXT}; font-size:14px; font-weight:600;")
         head.addWidget(t)
         head.addStretch(1)
         self.sum_label = QLabel("")
-        self.sum_label.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.sum_label.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         head.addWidget(self.sum_label)
         btn = QPushButton("运行健康检查")
         btn.clicked.connect(self.check)
@@ -90,7 +90,7 @@ class PluginsPage(QWidget):
         self.conflict = QLabel("")
         self.conflict.setWordWrap(True)
         self.conflict.setStyleSheet(
-            f"color:{ACCENT}; background:#FBF6EC; border:1px solid #EAD9BF;"
+            f"color:{T.ACCENT_TEXT}; background:{T.NOTICE_BG}; border:1px solid {T.NOTICE_BORDER};"
             "border-radius:6px; padding:7px; font-size:10px;")
         outer.addWidget(self.conflict)
 
@@ -145,9 +145,9 @@ class PluginsPage(QWidget):
     def summary(self):
         s = self.registry.summary()
         self.sum_cards["total"].set(str(s["total"]))
-        self.sum_cards["loaded"].set(str(s["loaded"]), ACCENT2 if s["failing"] == 0 else DOWN)
+        self.sum_cards["loaded"].set(str(s["loaded"]), T.ACCENT2 if s["failing"] == 0 else T.DOWN)
         self.sum_cards["caps"].set(str(s["capabilities"]))
-        self.sum_cards["conflicts"].set(str(s["conflicts"]), ACCENT if s["conflicts"] else None)
+        self.sum_cards["conflicts"].set(str(s["conflicts"]), T.ACCENT if s["conflicts"] else None)
         self.sum_label.setText(f"API guanlan-1 · {s['loaded']}/{s['total']} 已加载 · "
                                f"{s['capabilities']} 项能力 · {s['conflicts']} 处重叠")
         if self.registry.conflicts:

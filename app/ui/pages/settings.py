@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QDoubleSpinBox, QHBoxLayout, QLabel, Q
                                QWidget)
 
 from ...config import CACHE_DIR
-from ..theme import BORDER, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Card
 
 
@@ -31,11 +31,11 @@ class SettingsPage(QWidget):
         head = QHBoxLayout()
         t = QLabel("设置")
         t.setMinimumHeight(21)
-        t.setStyleSheet(f"color:{TEXT}; font-size:14px; font-weight:600;")
+        t.setStyleSheet(f"color:{T.TEXT}; font-size:14px; font-weight:600;")
         head.addWidget(t)
         head.addStretch(1)
         self.hint = QLabel("修改立即写入 data/settings.json")
-        self.hint.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.hint.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         head.addWidget(self.hint)
         outer.addLayout(head)
 
@@ -61,7 +61,7 @@ class SettingsPage(QWidget):
         add_row.addWidget(btn_del)
         watch_card.add_layout(add_row)
         tip = QLabel("提示：自选池扩充会增加每小时校准耗时，建议不超过 20 只。")
-        tip.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        tip.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         watch_card.add(tip)
         mid.addWidget(watch_card, 1)
 
@@ -116,14 +116,14 @@ class SettingsPage(QWidget):
             "每小时校准：刷新行情与公告 → 重算技术/资金/估值/情绪/宏观/人文六维 → 重估短周期集成权重 → "
             "重采样长周期蒙特卡洛 → 落库并刷新界面。非交易时段使用最近收盘数据，仍按间隔运行。")
         txt.setWordWrap(True)
-        txt.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        txt.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         arch.add(txt)
         outer.addWidget(arch)
         outer.addStretch(1)
 
         data_card = Card("数据与缓存", "SQLite（WAL）· 磁盘缓存")
         self.db_label = QLabel("读取中…")
-        self.db_label.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.db_label.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         data_card.add(self.db_label)
         row = QHBoxLayout()
         btn_stats = QPushButton("刷新统计")
@@ -142,7 +142,7 @@ class SettingsPage(QWidget):
             "A 股存在涨跌停、停牌、复权与流动性约束，历史回测无法完全复现。"
             "软件设计与实现责任归属：@烬羽鱼。")
         disc.setWordWrap(True)
-        disc.setStyleSheet(f"color:{MUTED}; font-size:10px; border:1px solid {BORDER};"
+        disc.setStyleSheet(f"color:{T.MUTED}; font-size:10px; border:1px solid {T.BORDER};"
                            "border-radius:6px; padding:8px;")
         outer.addWidget(disc)
         self.reload_stats()

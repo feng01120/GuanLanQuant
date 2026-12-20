@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QComboBox, QFrame, QGridLayout, QHBoxLayout, QLab
                                QProgressBar, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from ...util import pct
-from ..theme import ACCENT, ACCENT2, BORDER, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Card
 from ..widgets.charts import CalibrationChart, FanChart, LineChart
 from ..widgets.table import make_table, prepare_rows, set_cell
@@ -22,13 +22,13 @@ class PredictionCard(QFrame):
         lay.setContentsMargins(12, 9, 12, 10)
         lay.setSpacing(1)
         self.label = QLabel(label)
-        self.label.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.label.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         self.prob = QLabel("--")
-        self.prob.setStyleSheet(f"color:{TEXT}; font-size:29px; font-weight:700;")
+        self.prob.setStyleSheet(f"color:{T.TEXT}; font-size:29px; font-weight:700;")
         self.exp = QLabel("期望 --")
-        self.exp.setStyleSheet(f"color:{TEXT}; font-size:11px;")
+        self.exp.setStyleSheet(f"color:{T.TEXT}; font-size:11px;")
         self.rng = QLabel("区间 --")
-        self.rng.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.rng.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         lay.addWidget(self.label)
         lay.addWidget(self.prob)
         lay.addWidget(self.exp)
@@ -36,7 +36,7 @@ class PredictionCard(QFrame):
 
     def set(self, prob, exp, low, high, suffix=""):
         pv = float(prob) * 100
-        color = UP if pv >= 55 else DOWN if pv <= 45 else (UP if pv >= 50 else DOWN)
+        color = T.UP if pv >= 55 else T.DOWN if pv <= 45 else (T.UP if pv >= 50 else T.DOWN)
         self.prob.setText(f"{pv:.0f}%")
         self.prob.setStyleSheet(f"color:{color}; font-size:29px; font-weight:700;")
         self.exp.setText(f"期望 {exp:+.2f}%{suffix}")
@@ -61,7 +61,7 @@ class ForecastPage(QWidget):
         header = QHBoxLayout()
         title = QLabel("预测中心")
         title.setMinimumHeight(21)
-        title.setStyleSheet(f"color:{TEXT}; font-size:14px; font-weight:600;")
+        title.setStyleSheet(f"color:{T.TEXT}; font-size:14px; font-weight:600;")
         header.addWidget(title)
         self.watch = QComboBox()
         self.watch.setMinimumWidth(180)
@@ -73,7 +73,7 @@ class ForecastPage(QWidget):
         header.addWidget(self.btn)
         header.addStretch(1)
         self.note = QLabel("短周期 T+1/T+2 · 长周期 5/10/20 交易日 · 每小时重估")
-        self.note.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.note.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         header.addWidget(self.note)
         outer.addLayout(header)
 
@@ -110,7 +110,7 @@ class ForecastPage(QWidget):
         val_card.add(self.val_table, 1)
         self.val_note = QLabel("")
         self.val_note.setWordWrap(True)
-        self.val_note.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.val_note.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         val_card.add(self.val_note)
         rl.addWidget(val_card, 3)
         weight_card = Card("集成权重", "每小时按近端表现重估")
@@ -119,7 +119,7 @@ class ForecastPage(QWidget):
         for key, label in (("ridge", "Ridge 回归"), ("logit", "Logistic 分类"), ("knn", "历史类比")):
             row2 = QHBoxLayout()
             lab = QLabel(label)
-            lab.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+            lab.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
             bar = QProgressBar()
             bar.setRange(0, 100)
             bar.setFixedHeight(12)
@@ -127,7 +127,7 @@ class ForecastPage(QWidget):
             val = QLabel("0%")
             val.setFixedWidth(34)
             val.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            val.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+            val.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
             self.weight_bars[key] = bar
             self.weight_labs[key] = val
             row2.addWidget(lab, 2)
@@ -146,14 +146,14 @@ class ForecastPage(QWidget):
         self.equity = LineChart()
         eq_card.add(self.equity, 1)
         self.eq_note = QLabel("")
-        self.eq_note.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.eq_note.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         eq_card.add(self.eq_note)
         bl.addWidget(eq_card, 1)
         cal_card = Card("概率校准", "预测概率 vs 实际上涨频率")
         self.cal = CalibrationChart()
         cal_card.add(self.cal, 1)
         hint = QLabel("点越靠近对角线，概率越可信；点的大小表示分箱样本数。")
-        hint.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        hint.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         cal_card.add(hint)
         bl.addWidget(cal_card, 1)
         vsplit.addWidget(bottom)
@@ -259,9 +259,9 @@ class ForecastPage(QWidget):
         for i, (label, hit, ic, n) in enumerate(rows):
             set_cell(self.val_table, i, 0, label, None, bold=True)
             set_cell(self.val_table, i, 1, f"{hit * 100:.1f}%",
-                     UP if hit >= 0.55 else DOWN if hit < 0.5 else MUTED, align_right=True)
-            set_cell(self.val_table, i, 2, f"{ic:+.3f}", MUTED, align_right=True)
-            set_cell(self.val_table, i, 3, str(n), MUTED, align_right=True)
+                     T.UP if hit >= 0.55 else T.DOWN if hit < 0.5 else T.MUTED, align_right=True)
+            set_cell(self.val_table, i, 2, f"{ic:+.3f}", T.MUTED, align_right=True)
+            set_cell(self.val_table, i, 3, str(n), T.MUTED, align_right=True)
         self.val_note.setText(
             f"短周期后段样本外 {r['short'].get(1, {}).get('n_eval', 0)} 个；"
             f"长周期仅用趋势因子验证，不含实时情绪/宏观。命中率接近 50% 时应视为弱信号。")
@@ -274,7 +274,7 @@ class ForecastPage(QWidget):
 
         equity = r["short_validation"]["horizons"].get(1, {}).get("equity", [])
         if equity:
-            self.equity.set_series(equity, 1.0, ACCENT)
+            self.equity.set_series(equity, 1.0, T.ACCENT)
             ret = (equity[-1] - 1) * 100
             dd = r["short_validation"]["horizons"].get(1, {}).get("max_dd", 0) * 100
             trades = int(r["short_validation"]["horizons"].get(1, {}).get("n_trades", 0))

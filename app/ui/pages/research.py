@@ -5,7 +5,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QGridLayout, QHBoxLayout, QLabel, QTextBrowser, QVBoxLayout, QWidget)
 
 from ...util import esc, price
-from ..theme import ACCENT, BORDER, DOWN, MUTED, TEXT, UP
+from .. import theme as T
 from ..widgets.base import Badge, Card, KeyValue, ScoreBar
 from ..widgets.table import make_table, prepare_rows, set_cell
 from ..workers import FnWorker
@@ -31,25 +31,25 @@ class ResearchPage(QWidget):
         head = QHBoxLayout()
         head.setSpacing(10)
         self.name = QLabel("个股研究")
-        self.name.setStyleSheet(f"color:{TEXT}; font-size:20px; font-weight:700;")
+        self.name.setStyleSheet(f"color:{T.TEXT}; font-size:20px; font-weight:700;")
         head.addWidget(self.name)
         self.code = QLabel("")
-        self.code.setStyleSheet(f"color:{MUTED}; font-size:11px;")
+        self.code.setStyleSheet(f"color:{T.MUTED}; font-size:11px;")
         head.addWidget(self.code)
         self.industry = Badge("", "gold")
         head.addWidget(self.industry)
         head.addSpacing(8)
         self.total = QLabel("--")
-        self.total.setStyleSheet(f"color:{TEXT}; font-size:24px; font-weight:700;")
+        self.total.setStyleSheet(f"color:{T.TEXT}; font-size:24px; font-weight:700;")
         head.addWidget(self.total)
         self.verdict = Badge("等待分析", "neutral")
         head.addWidget(self.verdict)
         self.conf = QLabel("置信 --")
-        self.conf.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.conf.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         head.addWidget(self.conf)
         head.addStretch(1)
         self.status = QLabel("在 K 线终端或总览选择标的后自动同步；本页不再重复 K 线。")
-        self.status.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.status.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         head.addWidget(self.status)
         outer.addLayout(head)
 
@@ -57,8 +57,8 @@ class ResearchPage(QWidget):
         self.summary.setWordWrap(True)
         self.summary.setObjectName("Panel")
         self.summary.setStyleSheet(
-            f"background:#FFFDF7; border:1px solid #EADFC8; border-left:3px solid {ACCENT};"
-            f" border-radius:6px; padding:9px 12px; color:{TEXT}; font-size:12px;")
+            f"background:{T.NOTICE_BG}; border:1px solid {T.NOTICE_BORDER}; border-left:3px solid {T.ACCENT};"
+            f" border-radius:6px; padding:9px 12px; color:{T.TEXT}; font-size:12px;")
         outer.addWidget(self.summary)
 
         mid = QHBoxLayout()
@@ -82,7 +82,7 @@ class ResearchPage(QWidget):
             self.bars[key] = bar
             grid.addWidget(bar, row, 0)
             note = QLabel("")
-            note.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+            note.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
             note.setWordWrap(True)
             self.notes[key] = note
             grid.addWidget(note, row, 1)
@@ -92,7 +92,7 @@ class ResearchPage(QWidget):
         self.dim_note = QLabel("")
         self.dim_note.setWordWrap(True)
         self.dim_note.setStyleSheet(
-            f"color:{MUTED}; font-size:9px; border-top:1px solid {BORDER}; padding-top:5px;")
+            f"color:{T.MUTED}; font-size:9px; border-top:1px solid {T.BORDER}; padding-top:5px;")
         dim_card.add(self.dim_note)
         dim_card.body.addStretch(1)
         left_lay.addWidget(dim_card, 3)
@@ -115,14 +115,14 @@ class ResearchPage(QWidget):
         debate = Card("多空辩论", "研究员基于六维贡献与模型概率")
         debate.setMinimumWidth(430)
         bl = QLabel("多方论据")
-        bl.setStyleSheet(f"color:{UP}; font-size:11px; font-weight:600;")
+        bl.setStyleSheet(f"color:{T.UP}; font-size:11px; font-weight:600;")
         debate.add(bl)
         self.bull = QTextBrowser()
         self.bull.setOpenExternalLinks(False)
         self.bull.setMinimumHeight(160)
         debate.add(self.bull, 1)
         br = QLabel("空方论据")
-        br.setStyleSheet(f"color:{DOWN}; font-size:11px; font-weight:600;")
+        br.setStyleSheet(f"color:{T.DOWN}; font-size:11px; font-weight:600;")
         debate.add(br)
         self.bear = QTextBrowser()
         self.bear.setMinimumHeight(160)
@@ -138,7 +138,7 @@ class ResearchPage(QWidget):
             self.kv[key] = kv
             trade.add(kv)
         rl = QLabel("风控清单")
-        rl.setStyleSheet(f"color:{MUTED}; font-size:10px; padding-top:5px;")
+        rl.setStyleSheet(f"color:{T.MUTED}; font-size:10px; padding-top:5px;")
         trade.add(rl)
         self.risks = QTextBrowser()
         self.risks.setMinimumHeight(150)
@@ -216,7 +216,7 @@ class ResearchPage(QWidget):
         total = float(fused.get("total", 0))
         self.total.setText(f"{total:+.1f}")
         self.total.setStyleSheet(
-            f"color:{UP if total > 0 else DOWN if total < 0 else TEXT}; font-size:24px; font-weight:700;")
+            f"color:{T.UP if total > 0 else T.DOWN if total < 0 else T.TEXT}; font-size:24px; font-weight:700;")
         self.verdict.setText(fused.get("verdict", "中性"))
         self.verdict.set_tone("up" if total > 0 else "down" if total < 0 else "neutral")
         self.conf.setText(f"置信 {fused.get('confidence', 0):.0f} · 一致性 {fused.get('agreement', 0) * 100:.0f}%")
@@ -255,20 +255,20 @@ class ResearchPage(QWidget):
         self.read_kv["52周分位"].set(f"{snap.get('pos_52w', 0) * 100:.0f}%")
         self.read_kv["量比"].set(f"{snap.get('vol_ratio', 0):.2f}")
 
-        self.bull.setHtml(_bullets(research.get("bull", []), UP))
-        self.bear.setHtml(_bullets(research.get("bear", []), DOWN))
+        self.bull.setHtml(_bullets(research.get("bull", []), T.UP))
+        self.bear.setHtml(_bullets(research.get("bear", []), T.DOWN))
 
         dec = research.get("decision", {})
         self.kv["建议动作"].set(dec.get("action", "--"),
-                               UP if "多" in str(dec.get("action", "")) else DOWN if "空" in str(dec.get("action", "")) else TEXT)
+                               T.UP if "多" in str(dec.get("action", "")) else T.DOWN if "空" in str(dec.get("action", "")) else T.TEXT)
         self.kv["建议仓位"].set(f"{dec.get('position_pct', 0):.1f}%")
         self.kv["建仓区间"].set(f"{price(dec.get('entry_low', 0))} ~ {price(dec.get('entry_high', 0))}")
-        self.kv["止损"].set(price(dec.get("stop", 0)), DOWN)
-        self.kv["目标"].set(price(dec.get("target", 0)), UP)
+        self.kv["止损"].set(price(dec.get("stop", 0)), T.DOWN)
+        self.kv["目标"].set(price(dec.get("target", 0)), T.UP)
         self.kv["盈亏比"].set(f"{dec.get('risk_reward', 0):.2f}")
         self.kv["风险等级"].set(research.get("risk_level", "--"),
-                               DOWN if research.get("risk_level") == "高" else TEXT)
-        self.risks.setHtml(_bullets(research.get("risks", []), ACCENT))
+                               T.DOWN if research.get("risk_level") == "高" else T.TEXT)
+        self.risks.setHtml(_bullets(research.get("risks", []), T.ACCENT))
 
         rows = []
         for d in fused.get("radar", []):
@@ -279,19 +279,19 @@ class ResearchPage(QWidget):
         for i, (label, score, weight, contrib, reason) in enumerate(rows):
             set_cell(self.table, i, 0, label, None, bold=True)
             set_cell(self.table, i, 1, f"{score:+.1f}",
-                     UP if score > 0 else DOWN if score < 0 else MUTED, align_right=True)
-            set_cell(self.table, i, 2, f"{weight * 100:.0f}%", MUTED, align_right=True)
+                     T.UP if score > 0 else T.DOWN if score < 0 else T.MUTED, align_right=True)
+            set_cell(self.table, i, 2, f"{weight * 100:.0f}%", T.MUTED, align_right=True)
             set_cell(self.table, i, 3, f"{contrib:+.1f}",
-                     UP if contrib > 0 else DOWN if contrib < 0 else MUTED, align_right=True)
+                     T.UP if contrib > 0 else T.DOWN if contrib < 0 else T.MUTED, align_right=True)
             set_cell(self.table, i, 4, reason)
             self.table.setRowHeight(i, 30)
 
 
 def _bullets(items, color: str) -> str:
     if not items:
-        return f'<div style="color:{MUTED}; font-size:10px;">暂无</div>'
+        return f'<div style="color:{T.MUTED}; font-size:10px;">暂无</div>'
     body = "".join(
-        f'<li style="margin:0 0 6px 0; color:{TEXT}; font-size:10px; line-height:1.55;">{esc(x)}</li>'
+        f'<li style="margin:0 0 6px 0; color:{T.TEXT}; font-size:10px; line-height:1.55;">{esc(x)}</li>'
         for x in items)
     return (f'<ul style="margin:2px 0 0 14px; padding:0; border-left:2px solid {color};">'
             f'{body}</ul>')

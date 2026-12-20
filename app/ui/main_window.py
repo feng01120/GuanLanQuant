@@ -6,8 +6,9 @@ from datetime import datetime
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import (QButtonGroup, QFrame, QHBoxLayout, QLabel, QMainWindow,
-                               QPushButton, QStackedWidget, QStatusBar, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QFrame, QHBoxLayout, QLabel,
+                               QLineEdit, QMainWindow, QPushButton, QStackedWidget, QStatusBar,
+                               QVBoxLayout, QWidget)
 
 from ..config import APP_VERSION, INDICES
 from ..util import market_phase
@@ -22,7 +23,7 @@ from .pages.report import ReportPage
 from .pages.research import ResearchPage
 from .pages.settings import SettingsPage
 from .pages.terminal import TerminalPage
-from .theme import ACCENT, ACCENT2, BG, BG2, BORDER, DOWN, MUTED, TEXT, UP
+from . import theme as T
 from .widgets.base import Badge
 from .workers import FnWorker, WarmupWorker
 from ..services.scheduler import HourlyEngine
@@ -53,11 +54,15 @@ class MainWindow(QMainWindow):
         self.ctx = ctx
         self.market = ctx.market
         self.settings = ctx.settings
-        self.setWindowTitle(f"观澜 QuantDesk {APP_VERSION} · A股多维研判终端")
+        self.setWindowTitle(f"观澜 QuantDesk {APP_VERSION} · A 股研究台")
         self.resize(1560, 980)
         self.setMinimumSize(1280, 820)
         self._workers = []
         self._shutting_down = False
+        # 工作区状态在重建界面（切换主题）时必须保留
+        self._workspace = "research"
+        self._active_key = ""
+        self._last_page = {"research": "dashboard", "terminal": "terminal"}
         self._build()
         self._engine = HourlyEngine(self.market, self.settings)
         self._engine.cycle_started.connect(self._cycle_started)
@@ -75,20 +80,20 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
 
-        # 侧栏
+        # 左侧导航（236px，规范 §2.1）
         side = QFrame()
-        side.setFixedWidth(212)
-        side.setStyleSheet(f"QFrame{{background:{BG2}; border-right:1px solid {BORDER};}}")
+        side.setObjectName("Sidebar")
+        side.setFixedWidth(T.NAV_W)
         sl = QVBoxLayout(side)
-        sl.setContentsMargins(16, 18, 16, 14)
+        sl.setContentsMargins(16, 14, 14, 12)
         sl.setSpacing(6)
         brand = QLabel("观澜")
-        brand.setStyleSheet(f"color:{ACCENT}; font-size:27px; font-weight:700; letter-spacing:3px;")
+        brand.setObjectName("Brand")
         sl.addWidget(brand)
-        sub = QLabel("QUANTDESK  ·  A-SHARE")
-        sub.setStyleSheet(f"color:{MUTED}; font-size:9px; letter-spacing:1px;")
+        sub = QLabel("QUANTDESK  ·  A-SHARE ONLY")
+        sub.setObjectName("BrandSub")
         sl.addWidget(sub)
-        sl.addSpacing(9)
+        sl.addSpacing(8)
 
         # 双工作区切换
         self.mode_group = QButtonGroup(self)
@@ -104,11 +109,12 @@ class MainWindow(QMainWindow):
             self.mode_group.addButton(b, i)
             self.mode_buttons.append(b)
             ml.addWidget(b)
-        self.mode_buttons[0].setChecked(True)
+        self.mode_buttons[0].setChecked(self._workspace == "research")
+        self.mode_buttons[1].setChecked(self._workspace == "terminal")
         self.mode_group.idClicked.connect(self._workspace_clicked)
         sl.addLayout(ml)
-        self.workspace_sub = QLabel(WORKSPACES["research"]["sub"])
-        self.workspace_sub.setStyleSheet(f"color:{MUTED}; font-size:9px; padding:1px 1px 4px 1px;")
+        self.workspace_sub = QLabel(WORKSPACES[self._workspace]["sub"])
+        self.workspace_sub.setStyleSheet(f"color:{T.MUTED}; font-size:9px; padding:1px 1px 4px 1px;")
         sl.addWidget(self.workspace_sub)
         self.phase_badge = Badge("--", "neutral")
         self.phase_badge.setMaximumWidth(96)
@@ -119,49 +125,75 @@ class MainWindow(QMainWindow):
         self.nav_group.setExclusive(True)
         self.nav_group.idClicked.connect(self._nav_clicked)
         self.nav_layout = QVBoxLayout()
-        self.nav_layout.setSpacing(4)
+        self.nav_layout.setSpacing(3)
         sl.addLayout(self.nav_layout)
         sl.addStretch(1)
         line = QFrame()
         line.setFixedHeight(1)
-        line.setStyleSheet(f"background:{BORDER};")
+        line.setStyleSheet(f"background:{T.BORDER};")
         sl.addWidget(line)
         self.side_stat = QLabel("插件 -- · 数据库 --")
         self.side_stat.setWordWrap(True)
-        self.side_stat.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        self.side_stat.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         sl.addWidget(self.side_stat)
-        foot = QLabel("本地计算 · 公开数据 · 非投资建议")
+        foot = QLabel("只做 A 股 · 公开数据 · 非投资建议")
         foot.setWordWrap(True)
-        foot.setStyleSheet(f"color:{MUTED}; font-size:9px;")
+        foot.setStyleSheet(f"color:{T.MUTED}; font-size:9px;")
         sl.addWidget(foot)
         sign = QLabel("@烬羽鱼")
         sign.setToolTip("责任归属：@烬羽鱼 · 软件设计与实现")
-        sign.setStyleSheet(f"color:{ACCENT}; font-size:11px; font-weight:600; letter-spacing:1px; padding-top:3px;")
+        sign.setStyleSheet(f"color:{T.GOLD}; font-size:11px; font-weight:600; letter-spacing:1px; padding-top:3px;")
         sl.addWidget(sign)
         lay.addWidget(side)
 
-        # 右侧
+        # 右侧：顶部全局栏 56px（规范 §2.1）+ 内容区
         right = QWidget()
         rl = QVBoxLayout(right)
-        rl.setContentsMargins(14, 10, 14, 8)
-        rl.setSpacing(9)
-        top = QHBoxLayout()
-        top.setSpacing(10)
-        self.title = QLabel("研究台")
-        self.title.setStyleSheet(f"color:{TEXT}; font-size:18px; font-weight:700;")
-        top.addWidget(self.title)
-        tag = QLabel("技术 / 资金 / 估值 / 情绪 / 宏观 / 人文")
-        tag.setStyleSheet(f"color:{MUTED}; font-size:10px;")
-        top.addWidget(tag)
-        top.addStretch(1)
+        rl.setContentsMargins(0, 0, 0, 0)
+        rl.setSpacing(0)
+
+        topbar = QFrame()
+        topbar.setObjectName("TopBar")
+        topbar.setFixedHeight(T.TOPBAR_H)
+        tb = QHBoxLayout(topbar)
+        tb.setContentsMargins(16, 0, 16, 0)
+        tb.setSpacing(10)
+        self.title = QLabel(WORKSPACES[self._workspace]["label"])
+        self.title.setObjectName("TopTitle")
+        tb.addWidget(self.title)
+        self.tag = QLabel("技术 / 资金 / 估值 / 情绪 / 宏观 / 人文")
+        self.tag.setObjectName("TopSub")
+        tb.addWidget(self.tag)
+        tb.addStretch(1)
+        self.global_search = QLineEdit()
+        self.global_search.setPlaceholderText("全局搜索：6 位代码 / 名称")
+        self.global_search.setFixedWidth(200)
+        self.global_search.setClearButtonEnabled(True)
+        self.global_search.setToolTip("回车直接打开个股研究；代码 6 位直达，名称走公开搜索")
+        self.global_search.returnPressed.connect(self._global_search)
+        tb.addWidget(self.global_search)
+        self.st_src = QLabel("数据源：东方财富 / 腾讯 / 新浪 · 等待更新")
+        self.st_src.setObjectName("TopMeta")
+        self.st_src.setToolTip("数据来源与更新时间常驻顶栏")
+        tb.addWidget(self.st_src)
         self.clock = QLabel("")
-        self.clock.setStyleSheet(f"color:{MUTED}; font-size:11px;")
-        top.addWidget(self.clock)
+        self.clock.setObjectName("TopMeta")
+        tb.addWidget(self.clock)
+        self.theme_btn = QPushButton("切到浅色" if T.is_dark() else "切到暗色")
+        self.theme_btn.setObjectName("Ghost")
+        self.theme_btn.setToolTip("切换暗色 / 浅色主题（不重启，不丢当前页面）")
+        self.theme_btn.clicked.connect(self._toggle_theme)
+        tb.addWidget(self.theme_btn)
         self.manual = QPushButton("立即校准")
         self.manual.setObjectName("Primary")
         self.manual.clicked.connect(self._manual_cycle)
-        top.addWidget(self.manual)
-        rl.addLayout(top)
+        tb.addWidget(self.manual)
+        rl.addWidget(topbar)
+
+        body = QWidget()
+        bl = QVBoxLayout(body)
+        bl.setContentsMargins(14, 10, 14, 8)
+        bl.setSpacing(9)
 
         self.stack = QStackedWidget()
         self.dashboard = DashboardPage(self.ctx)
@@ -184,12 +216,10 @@ class MainWindow(QMainWindow):
         self.page_index = {}
         for key in PAGE_ORDER:
             self.page_index[key] = self.stack.addWidget(self.pages[key])
-        rl.addWidget(self.stack, 1)
+        bl.addWidget(self.stack, 1)
+        rl.addWidget(body, 1)
         lay.addWidget(right, 1)
 
-        self._workspace = "research"
-        self._active_key = ""
-        self._last_page = {"research": "dashboard", "terminal": "terminal"}
         self._build_nav()
 
         self.dashboard.symbol_selected.connect(self._open_symbol)
@@ -201,18 +231,13 @@ class MainWindow(QMainWindow):
 
         bar = QStatusBar()
         bar.setSizeGripEnabled(False)
-        bar.setStyleSheet(f"QStatusBar{{background:{BG2}; color:{MUTED}; border-top:1px solid {BORDER};"
-                          "font-size:10px;}}")
         self.setStatusBar(bar)
-        self.st_src = QLabel("数据源：东方财富 / 腾讯 / 新浪（优先级回退）")
-        self.st_src.setStyleSheet(f"color:{MUTED}; font-size:10px;")
         self.st_cycle = QLabel("校准：等待首轮")
-        self.st_cycle.setStyleSheet(f"color:{MUTED}; font-size:10px;")
+        self.st_cycle.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
         self.st_dis = QLabel("仅供研究，不构成投资建议")
-        self.st_dis.setStyleSheet(f"color:{ACCENT}; font-size:10px;")
-        bar.addWidget(self.st_src)
+        self.st_dis.setStyleSheet(f"color:{T.MUTED}; font-size:10px;")
+        bar.addWidget(self.st_dis)
         bar.addPermanentWidget(self.st_cycle)
-        bar.addPermanentWidget(self.st_dis)
 
         self.clock_timer = QTimer(self)
         self.clock_timer.timeout.connect(self._tick)
@@ -282,6 +307,10 @@ class MainWindow(QMainWindow):
             item = self.nav_layout.takeAt(0)
             w = item.widget()
             if w is not None:
+                # 先摘掉父子关系再 deleteLater：deleteLater 要等下一轮事件循环才真正销毁，
+                # 期间旧按钮若还挂在侧栏上，会和新建的工作区按钮叠影。
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
         if self.nav_group is not None:
             self.nav_group.deleteLater()
@@ -303,7 +332,7 @@ class MainWindow(QMainWindow):
             self.nav_layout.addWidget(b)
 
         gap = QLabel("系统")
-        gap.setStyleSheet(f"color:{MUTED}; font-size:9px; letter-spacing:2px; padding:10px 2px 2px 2px;")
+        gap.setStyleSheet(f"color:{T.MUTED}; font-size:9px; letter-spacing:2px; padding:10px 2px 2px 2px;")
         self.nav_layout.addWidget(gap)
         base = len(entries)
         for j, (label, key) in enumerate(SYSTEM_PAGES):
@@ -407,6 +436,78 @@ class MainWindow(QMainWindow):
         self.report.reload_combo()
         self.quote_timer.setInterval(max(10, int(self.settings.get("quote_refresh_sec", 20))) * 1000)
         self._refresh_side()
+
+    # ------------------------------------------------------------------ 主题 / 全局搜索
+    def _toggle_theme(self):
+        """暗色 ⇄ 浅色：写回设置并以新 token 重建界面，不重启、不丢当前页。"""
+        T.apply_theme(QApplication.instance(), T.toggle_theme_name())
+        self.settings.set("theme", T.current_theme())
+        self._rebuild_ui()
+
+    def _rebuild_ui(self):
+        """主题切换后的界面重建：保留工作区 / 当前页 / 自选池，只重绘不重拉。"""
+        old_pages = getattr(self, "pages", {})
+        for name in ("clock_timer", "quote_timer"):
+            timer = getattr(self, name, None)
+            if timer is not None:
+                timer.stop()
+                timer.deleteLater()
+        for page in old_pages.values():
+            for attr in ("_worker", "_search_worker"):
+                w = getattr(page, attr, None)
+                try:
+                    if w is not None and w.isRunning():
+                        w.requestInterruption()
+                except Exception:
+                    pass
+        old = self.takeCentralWidget()
+        if old is not None:
+            # takeCentralWidget 后旧根控件仍是顶层窗口，不 hide 会闪出一个游离窗口
+            old.hide()
+            old.setParent(None)
+            old.deleteLater()
+        self._build()
+        # 用本地缓存把已有数据重新铺到新页面上（不重新联网）
+        try:
+            self.dashboard.refresh_table()
+        except Exception:
+            pass
+        try:
+            cached = self.market._ctx_cache[1] if self.market._ctx_cache else None
+            if cached:
+                self._ctx_ok(cached)
+        except Exception:
+            pass
+        self.st_cycle.setText("主题已切换：" + ("暗色" if T.is_dark() else "浅色"))
+
+    def _global_search(self):
+        text = self.global_search.text().strip()
+        if not text:
+            return
+        if text.isdigit() and len(text) == 6:
+            self.global_search.clear()
+            self._open_symbol(text)
+            return
+        old = getattr(self, "_gsearch_worker", None)
+        if old is not None and old.isRunning():
+            return
+        self.st_cycle.setText(f"全局搜索「{text}」…")
+        w = FnWorker(lambda: self.market.search(text), "global-search")
+        w.done.connect(self._global_search_done)
+        w.failed.connect(lambda e: self.st_cycle.setText(f"全局搜索失败：{e}"))
+        w.start()
+        self._gsearch_worker = w
+
+    def _global_search_done(self, rows):
+        if not rows:
+            self.st_cycle.setText("全局搜索：未找到匹配标的")
+            return
+        first = rows[0]
+        sym = first.get("symbol") or first.get("secid")
+        self.global_search.clear()
+        self.st_cycle.setText(f"全局搜索：{first.get('name', '')}（{sym}）")
+        if sym:
+            self._open_symbol(str(sym))
 
     # ------------------------------------------------------------------ 校准
     def _manual_cycle(self):

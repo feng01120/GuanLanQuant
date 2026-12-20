@@ -37,10 +37,18 @@ jobs:
           PYTHONUNBUFFERED: '1'
         run: python tools/ci_smoke.py
 
+      - name: 主题回归（暗色默认 / 浅色切换 / 蜡烛图默认）
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONUNBUFFERED: '1'
+        run: python tools/ci_theme.py
+
       - name: 失败留档
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ci-smoke-shots
-          path: reports/ci-smoke
+          name: ci-shots
+          path: |
+            reports/ci-smoke
+            reports/ci-theme
           if-no-files-found: ignore
