@@ -10,7 +10,7 @@ from typing import Any
 
 APP_NAME = "观澜 QuantDesk"
 APP_NAME_EN = "GUANLAN QUANTDESK"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 APP_SLOGAN = "多维研判 · 长短周期 · 每小时自校准"
 
 # 源码运行：根目录是 app/ 的上一级；打包后：可写数据放在 exe 同级，只读插件随包。

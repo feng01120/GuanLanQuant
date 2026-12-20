@@ -9,11 +9,12 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import pandas as pd
 import pyqtgraph as pg
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath,
                            QPen, QPicture)
-from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from .. import theme as T
 
@@ -235,6 +236,9 @@ class FanChart(QWidget):
                        "今日" if d == 0 else f"T+{d}")
 
 
+BODY_W = 0.86  # 蜡烛 / 量柱宽度（单位=1 根 K），同花顺式无缝排列
+
+
 class DateAxis(pg.AxisItem):
     def __init__(self, dates: list[str], **kwargs):
         super().__init__(orientation="bottom", **kwargs)
@@ -284,8 +288,10 @@ class CandlestickItem(pg.GraphicsObject):
             painter.drawLine(QPointF(i, l), QPointF(i, h))
             body_h = abs(c - o)
             if body_h < 1e-9:
-                body_h = 1e-6
-            painter.drawRect(QRectF(i - 0.36, min(o, c), 0.72, body_h))
+                # 十字星：开=收，只留一条水平线，不能画成一条看不清的细缝
+                painter.drawLine(QPointF(i - BODY_W / 2, c), QPointF(i + BODY_W / 2, c))
+            else:
+                painter.drawRect(QRectF(i - BODY_W / 2, min(o, c), BODY_W, body_h))
         painter.end()
 
     def paint(self, painter, *args):
@@ -296,15 +302,68 @@ class CandlestickItem(pg.GraphicsObject):
         return QRectF(r)
 
 
+class _HoverPlot(pg.PlotWidget):
+    """主图 / 量能 / MACD 三窗格共用：把鼠标位置换算成视图坐标发出去，用于联动十字光标。"""
+
+    hover_pos = Signal(float, float)
+    hover_left = Signal()
+
+    def __init__(self, parent=None, **kwargs):
+        super().__init__(parent, **kwargs)
+        self.setMouseTracking(True)
+
+    def mouseMoveEvent(self, ev):
+        super().mouseMoveEvent(ev)
+        try:
+            if self.sceneBoundingRect().contains(ev.position()):
+                pt = self.getPlotItem().vb.mapSceneToView(ev.position())
+                self.hover_pos.emit(float(pt.x()), float(pt.y()))
+        except Exception:
+            pass
+
+    def leaveEvent(self, ev):
+        super().leaveEvent(ev)
+        self.hover_left.emit()
+
+
+MA_PERIODS = (5, 10, 20, 30, 60)
+
+
+def _ma_color(n: int) -> str:
+    """同花顺默认均线色：MA5 白 / MA10 黄 / MA20 紫 / MA30 青绿 / MA60 蓝（按主题校准）。"""
+    return {5: T.MA5, 10: T.MA10, 20: T.MA20, 30: T.MA30, 60: T.MA60}[n]
+
+
 class KlineWidget(QWidget):
+    """同花顺展示标准的 A 股 K 线工作区。
+
+    主图：蜡烛图（阳线空心红、阴线实心绿，十字星画横线，实体宽 0.86 无缝排列）
+          + MA5/10/20/30/60 五条均线（同花顺配色，整段可视区间连续，不被 Y 轴裁切）。
+    副图一：成交量柱，颜色与当日蜡烛同向（红涨绿跌）。
+    副图二：MACD(12,26,9)，DIF（白）、DEA（黄）、红绿柱，Y 轴范围同时包住三条序列。
+    顶部：两行信息栏（日期/开高低收/涨跌/涨幅/振幅/量/额 + 均线值 + MACD 值），
+          三窗格联动十字光标（竖线贯穿三图、主图横线 + 价格标签、底部日期标签）。
+    """
+
     def __init__(self, parent=None):
         super().__init__(parent)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
-        self.price = pg.PlotWidget(background=T.CANVAS)
-        self.volume = pg.PlotWidget(background=T.CANVAS)
-        self.macd = pg.PlotWidget(background=T.CANVAS)
+
+        info_css = f"color:{T.TEXT2}; padding:0 2px; font-family:{T.NUM_FONT_CSS}; font-size:10px;"
+        self.info_ohlc = QLabel("")
+        self.info_ma = QLabel("")
+        for lbl in (self.info_ohlc, self.info_ma):
+            lbl.setTextFormat(Qt.RichText)
+            lbl.setStyleSheet(info_css)
+            lbl.setMinimumHeight(15)
+            lbl.setMaximumHeight(18)
+            lay.addWidget(lbl)
+
+        self.price = _HoverPlot(background=T.CANVAS)
+        self.volume = _HoverPlot(background=T.CANVAS)
+        self.macd = _HoverPlot(background=T.CANVAS)
         lay.addWidget(self.price, 5)
         lay.addWidget(self.volume, 2)
         lay.addWidget(self.macd, 2)
@@ -312,14 +371,13 @@ class KlineWidget(QWidget):
             pw.setMenuEnabled(False)
             pw.hideButtons()
             pw.setMouseEnabled(x=True, y=False)
-            pw.showGrid(x=False, y=True, alpha=0.16)
+            pw.showGrid(x=False, y=True, alpha=0.14)
             p = pw.getPlotItem()
-            p.getAxis("left").setPen(pg.mkPen(T.AXIS))
-            p.getAxis("left").setTextPen(pg.mkPen(T.MUTED))
-            p.getAxis("left").setTickFont(T.num_font(7))
-            p.getAxis("bottom").setPen(pg.mkPen(T.AXIS))
-            p.getAxis("bottom").setTextPen(pg.mkPen(T.MUTED))
-            p.getAxis("bottom").setTickFont(T.num_font(7))
+            for side in ("left", "bottom"):
+                p.getAxis(side).setPen(pg.mkPen(T.AXIS))
+                p.getAxis(side).setTextPen(pg.mkPen(T.MUTED))
+                p.getAxis(side).setTickFont(T.num_font(7))
+                p.getAxis(side).setStyle(tickLength=3)
         self.price.setLabel("left", "价格", color=T.MUTED)
         self.volume.setLabel("left", "量(万手)", color=T.MUTED)
         self.macd.setLabel("left", "MACD", color=T.MUTED)
@@ -328,43 +386,106 @@ class KlineWidget(QWidget):
         self.volume.setXLink(self.price)
         self.macd.setXLink(self.price)
         self.price.getViewBox().enableAutoRange(x=False, y=True)
+
+        # ---- 主图：蜡烛 + 收盘线（折线模式）+ 五条均线 ----
         self.candles = CandlestickItem()
         self.price.addItem(self.candles)
-        self.close_line = self.price.plot([], pen=pg.mkPen(T.ACCENT2, width=1.8),
+        self.close_line = self.price.plot([], pen=pg.mkPen(T.ACCENT2, width=1.6),
                                           connect="finite", name="收盘")
-        # 均线分类色：最多 3 条，低饱和（金 / 蓝 / 紫），不与涨跌红绿混用
-        self.ma5 = self.price.plot([], pen=pg.mkPen(T.GOLD, width=1), connect="finite", name="MA5")
-        self.ma20 = self.price.plot([], pen=pg.mkPen(T.BLUE, width=1), connect="finite", name="MA20")
-        self.ma60 = self.price.plot([], pen=pg.mkPen(T.PURPLE, width=1), connect="finite", name="MA60")
-        # 成交量 / MACD 柱与蜡烛同色：红涨绿跌，副图严格对齐主图（规范 §1.1）
-        up_brush = QColor(T.UP); up_brush.setAlpha(160)
-        dn_brush = QColor(T.DOWN); dn_brush.setAlpha(160)
-        self.vol_up = pg.BarGraphItem(x=[], height=[], width=0.62, brush=pg.mkBrush(up_brush))
-        self.vol_dn = pg.BarGraphItem(x=[], height=[], width=0.62, brush=pg.mkBrush(dn_brush))
+        self.ma_lines = {}
+        for n in MA_PERIODS:
+            self.ma_lines[n] = self.price.plot([], pen=pg.mkPen(_ma_color(n), width=1.15),
+                                               connect="finite", name=f"MA{n}")
+        # 兼容旧属性名（外部脚本可能引用）
+        self.ma5, self.ma20, self.ma60 = self.ma_lines[5], self.ma_lines[20], self.ma_lines[60]
+
+        # ---- 副图一：成交量（与蜡烛同色同向）----
+        up_brush = QColor(T.UP); up_brush.setAlpha(175)
+        dn_brush = QColor(T.DOWN); dn_brush.setAlpha(175)
+        self.vol_up = pg.BarGraphItem(x=[], height=[], width=BODY_W, brush=pg.mkBrush(up_brush))
+        self.vol_dn = pg.BarGraphItem(x=[], height=[], width=BODY_W, brush=pg.mkBrush(dn_brush))
         self.volume.addItem(self.vol_up)
         self.volume.addItem(self.vol_dn)
-        self.macd_up = pg.BarGraphItem(x=[], height=[], width=0.5, brush=pg.mkBrush(up_brush))
-        self.macd_dn = pg.BarGraphItem(x=[], height=[], width=0.5, brush=pg.mkBrush(dn_brush))
+
+        # ---- 副图二：MACD（DIF 白、DEA 黄、柱红正绿负）----
+        hist_up = QColor(T.UP); hist_up.setAlpha(215)
+        hist_dn = QColor(T.DOWN); hist_dn.setAlpha(185)
+        self.macd_up = pg.BarGraphItem(x=[], height=[], width=0.72, brush=pg.mkBrush(hist_up))
+        self.macd_dn = pg.BarGraphItem(x=[], height=[], width=0.72, brush=pg.mkBrush(hist_dn))
         self.macd.addItem(self.macd_up)
         self.macd.addItem(self.macd_dn)
-        self.macd_line = self.macd.plot([], pen=pg.mkPen(T.GOLD, width=1), connect="finite")
-        self.signal_line = self.macd.plot([], pen=pg.mkPen(T.PURPLE, width=1), connect="finite")
-        legend_bg = QColor(T.CARD); legend_bg.setAlpha(236)
-        self.price.addLegend(offset=(8, 6), labelTextSize="8pt",
-                             brush=pg.mkBrush(legend_bg), pen=pg.mkPen(T.BORDER))
+        self.macd_dif = self.macd.plot([], pen=pg.mkPen(T.DIF, width=1.15), connect="finite")
+        self.macd_dea = self.macd.plot([], pen=pg.mkPen(T.DEA, width=1.15), connect="finite")
+        self.macd_line, self.signal_line = self.macd_dif, self.macd_dea
+
+        # ---- 联动十字光标 ----
+        dash = pg.mkPen(T.MUTED, width=1, style=Qt.DashLine)
+        self._vlines = []
+        for pw in (self.price, self.volume, self.macd):
+            ln = pg.InfiniteLine(angle=90, movable=False, pen=dash)
+            ln.setZValue(50)
+            ln.setVisible(False)
+            pw.addItem(ln)
+            self._vlines.append(ln)
+        self._hline = pg.InfiniteLine(angle=0, movable=False, pen=dash)
+        self._hline.setZValue(50)
+        self._hline.setVisible(False)
+        self.price.addItem(self._hline)
+        tag_style = dict(fill=pg.mkBrush(QColor(T.CARD)), border=pg.mkPen(T.BORDER), color=T.TEXT)
+        self._price_tag = pg.TextItem(anchor=(1, 0.5), **tag_style)  # 贴右边缘向左画，避免被裁掉
+        self._date_tag = pg.TextItem(anchor=(0.5, 1), **tag_style)
+        for tag in (self._price_tag, self._date_tag):
+            tag.setFont(T.num_font(7.5))
+            tag.setZValue(60)
+            tag.setVisible(False)
+        self.price.addItem(self._price_tag)
+        self.macd.addItem(self._date_tag)
+        for pw in (self.price, self.volume, self.macd):
+            pw.hover_pos.connect(self._on_hover)
+            pw.hover_left.connect(self._on_leave)
+
+        # 空态：给出可读占位与稳定坐标范围，避免空白图出现 -400..400 这种无意义刻度
+        self._empty_tip = pg.TextItem("等待 K 线数据…", color=T.MUTED, anchor=(0.5, 0.5))
+        self._empty_tip.setPos(5, 50)
+        self.price.addItem(self._empty_tip)
+        self.price.setXRange(0, 10, padding=0)
+        self.price.setYRange(0, 100, padding=0)
+        self.volume.setYRange(0, 1, padding=0)
+        self.macd.setYRange(-1, 1, padding=0)
+
         self._n = 0
         self._window = 120
         self._df = None
         self._dates = []
+        self._arrays: dict = {}
+        self._hover_i = None
         self._mode = "candle"
         self.set_mode("candle")  # 规范 §1.1：蜡烛图是默认主图
+        self._render_info(None)
+
+    # ------------------------------------------------------------------ 数据
+    @staticmethod
+    def _ma_series(df: pd.DataFrame) -> dict[int, np.ndarray]:
+        """取（或补算）MA5/10/20/30/60。enrich 已算好时直接复用，保证与后端口径一致。"""
+        out: dict[int, np.ndarray] = {}
+        close = df["close"]
+        for n in MA_PERIODS:
+            col = f"ma{n}"
+            arr = pd.to_numeric(df[col], errors="coerce").to_numpy(float) if col in df.columns \
+                else np.full(len(df), np.nan)
+            if not np.isfinite(arr).any():
+                arr = close.rolling(n, min_periods=max(2, n // 2)).mean().to_numpy(float)
+            out[n] = arr
+        return out
 
     def set_data(self, df):
         if df is None or len(df) < 5:
             return
+        df = df.reset_index(drop=True)
         self._df = df
         n = len(df)
         self._n = n
+        self._empty_tip.setVisible(False)
         x = np.arange(n)
         o = df["open"].to_numpy(float)
         h = df["high"].to_numpy(float)
@@ -374,33 +495,56 @@ class KlineWidget(QWidget):
         self.close_line.setData(x, c)
         dates = [str(d)[:10] for d in df["date"].tolist()]
         self._dates = dates
-        self.ma5.setData(x, df["ma5"].to_numpy(float))
-        self.ma20.setData(x, df["ma20"].to_numpy(float))
-        self.ma60.setData(x, df["ma60"].to_numpy(float))
-        up = c >= o  # 与蜡烛图同一判定：收 >= 开为红（阳），否则绿（阴）
+        mas = self._ma_series(df)
+        for period, line in self.ma_lines.items():
+            line.setData(x, mas[period])
+
+        # 量柱：与蜡烛同一判定（收 >= 开为红）
+        up = c >= o
         vol = df["volume"].to_numpy(float) / 1e4
         self.vol_up.setOpts(x=x[up], height=vol[up])
         self.vol_dn.setOpts(x=x[~up], height=vol[~up])
-        hist = np.nan_to_num(df["macd_hist"].to_numpy(float))
+
+        # MACD：优先用 enrich 的列，缺失时按 12/26/9 现算
+        if all(k in df.columns for k in ("macd", "macd_signal", "macd_hist")):
+            dif = np.nan_to_num(df["macd"].to_numpy(float))
+            dea = np.nan_to_num(df["macd_signal"].to_numpy(float))
+            hist = np.nan_to_num(df["macd_hist"].to_numpy(float))
+        else:
+            ema12 = df["close"].ewm(span=12, adjust=False).mean()
+            ema26 = df["close"].ewm(span=26, adjust=False).mean()
+            dif = (ema12 - ema26).to_numpy(float)
+            dea = pd.Series(dif).ewm(span=9, adjust=False).mean().to_numpy(float)
+            hist = (dif - dea) * 2
+        self.macd_dif.setData(x, dif)
+        self.macd_dea.setData(x, dea)
         self.macd_up.setOpts(x=x[hist >= 0], height=hist[hist >= 0])
         self.macd_dn.setOpts(x=x[hist < 0], height=hist[hist < 0])
-        self.macd_line.setData(x, np.nan_to_num(df["macd"].to_numpy(float)))
-        self.signal_line.setData(x, np.nan_to_num(df["macd_signal"].to_numpy(float)))
+
         axis = DateAxis(dates)
         self.macd.setAxisItems({"bottom": axis})
+        amt = df["amount"].to_numpy(float) if "amount" in df.columns else None
+        self._arrays = {"open": o, "high": h, "low": l, "close": c, "volume": vol,
+                        "amount": amt, "ma": mas, "dif": dif, "dea": dea, "hist": hist}
+        self._hover_i = None
         self._apply_range()
         self._refresh_ticks()
         self._set_y_ranges()
+        self._hide_crosshair()
+        self._render_info(n - 1)
+
+    def _visible_start(self) -> int:
+        w = self._window if self._window > 0 else self._n
+        return max(0, self._n - w)
 
     def _refresh_ticks(self):
         if not self._dates:
             return
         n = len(self._dates)
-        w = self._window if self._window > 0 else n
-        start = max(0, n - w)
-        # 四个内缩刻度，避免首尾标签被坐标轴/右侧面板裁掉
+        start = self._visible_start()
+        # 五个内缩刻度，避免首尾标签被坐标轴 / 右侧价格标签裁掉
         idxs = sorted({start + int(round((n - 1 - start) * f))
-                       for f in (0.12, 0.37, 0.62, 0.87)})
+                       for f in (0.05, 0.27, 0.5, 0.73, 0.95)})
         axis = self.macd.getAxis("bottom")
         if isinstance(axis, DateAxis):
             axis.setTicks([[(i, self._dates[i][2:7]) for i in idxs]])
@@ -411,37 +555,151 @@ class KlineWidget(QWidget):
         is_line = self._mode == "line"
         self.candles.setVisible(not is_line)
         self.close_line.setVisible(is_line)
-        self.ma5.setVisible(not is_line)
-        self.ma20.setVisible(True)
-        self.ma60.setVisible(not is_line)
-        self.ma20.setPen(pg.mkPen(T.BLUE, width=1, style=Qt.DashLine if is_line else Qt.SolidLine))
+        for line in self.ma_lines.values():
+            line.setVisible(True)
 
     def _set_y_ranges(self):
-        if self._df is None:
+        """Y 轴范围同时包住蜡烛、五条均线与 MACD 三条序列——分析线不允许被裁断。"""
+        if self._df is None or self._n <= 0:
             return
-        df = self._df
-        w = self._window if self._window > 0 else len(df)
-        view = df.tail(max(5, w))
-        lo = float(view["low"].min())
-        hi = float(view["high"].max())
-        pad = (hi - lo) * 0.06 + 1e-6
+        a = self._arrays
+        s = self._visible_start()
+        lo = float(np.nanmin(a["low"][s:]))
+        hi = float(np.nanmax(a["high"][s:]))
+        for n in MA_PERIODS:
+            v = a["ma"][n][s:]
+            if np.isfinite(v).any():
+                lo = min(lo, float(np.nanmin(v)))
+                hi = max(hi, float(np.nanmax(v)))
+        pad = (hi - lo) * 0.05 + 1e-6
         self.price.setYRange(lo - pad, hi + pad, padding=0)
-        vmax = float(view["volume"].max()) / 1e4
+
+        vol = a["volume"][s:]
+        vmax = float(np.nanmax(vol)) if np.isfinite(vol).any() else 1.0
         self.volume.setYRange(0, vmax * 1.15 + 1e-6, padding=0)
-        m = float(np.nanmax(np.abs(view["macd_hist"].to_numpy(float)))) * 1.25 + 1e-6
-        self.macd.setYRange(-m, m, padding=0)
+
+        m = 1e-9
+        for key in ("hist", "dif", "dea"):
+            v = a[key][s:]
+            if np.isfinite(v).any():
+                m = max(m, abs(float(np.nanmin(v))), abs(float(np.nanmax(v))))
+        self.macd.setYRange(-m * 1.18, m * 1.18, padding=0)
 
     def _apply_range(self):
         if self._n <= 0:
             return
-        w = self._window if self._window > 0 else self._n
-        self.price.setXRange(max(0, self._n - w), self._n - 1, padding=0)
+        s = self._visible_start()
+        # 左右各留 0.8 根 K 的边距：首尾蜡烛与虚线不被绘图区边缘切半（同花顺同样留边）
+        self.price.setXRange(s - 0.8, self._n - 1 + 0.8, padding=0)
 
     def set_window(self, days: int):
         self._window = days
         self._apply_range()
         self._refresh_ticks()
         self._set_y_ranges()
+        self._hide_crosshair()
+        if self._n > 0:
+            self._render_info(self._n - 1)
+
+    # ------------------------------------------------------------------ 十字光标 + 信息栏
+    def _hide_crosshair(self):
+        for ln in self._vlines:
+            ln.setVisible(False)
+        self._hline.setVisible(False)
+        self._price_tag.setVisible(False)
+        self._date_tag.setVisible(False)
+
+    def _on_hover(self, x: float, y: float):
+        if self._n <= 0 or not self._arrays:
+            return
+        i = int(round(x))
+        s = self._visible_start()
+        if i < s or i > self._n - 1:
+            return
+        self._show_bar(i, y)
+
+    def _on_leave(self):
+        self._hover_i = None
+        self._hide_crosshair()
+        if self._n > 0:
+            self._render_info(self._n - 1)
+
+    def _show_bar(self, i: int, y: float | None = None):
+        """把十字光标与两行信息栏定位到第 i 根 K（同时供鼠标悬停与回归测试调用）。"""
+        if self._n <= 0 or not self._arrays:
+            return
+        i = max(0, min(self._n - 1, int(i)))
+        self._hover_i = i
+        for ln in self._vlines:
+            ln.setPos(i)
+            ln.setVisible(True)
+        self._render_info(i)
+        if y is not None:
+            self._hline.setPos(y)
+            self._hline.setVisible(True)
+            xr = self.price.viewRange()[0][1]
+            self._price_tag.setText(f"{y:.2f}")
+            self._price_tag.setPos(xr - 0.35, y)
+            self._price_tag.setVisible(True)
+        if self._dates:
+            yb, yt = self.macd.viewRange()[1]
+            self._date_tag.setText(self._dates[i])
+            self._date_tag.setPos(i, yb + (yt - yb) * 0.015)
+            self._date_tag.setVisible(True)
+
+    @staticmethod
+    def _sp(text: str, color: str) -> str:
+        return f'<span style="color:{color}">{text}</span>'
+
+    def _render_info(self, i):
+        if i is None or self._n <= 0 or not self._arrays:
+            self.info_ohlc.setText("")
+            self.info_ma.setText("")
+            return
+        i = max(0, min(self._n - 1, int(i)))
+        a = self._arrays
+        o, h, l, c = (float(a[k][i]) for k in ("open", "high", "low", "close"))
+        prev = float(a["close"][i - 1]) if i > 0 else o
+        chg = c - prev
+        pctv = (chg / prev * 100.0) if prev else 0.0
+        amp = ((h - l) / prev * 100.0) if prev else 0.0
+        up, dn = chg > 1e-9, chg < -1e-9
+        tone = T.UP if up else T.DOWN if dn else T.FLAT
+        arrow = "▲" if up else "▼" if dn else "—"
+        sp = self._sp
+
+        def cc(v: float) -> str:  # 同花顺规则：开/高/低/收 相对昨收着色
+            return T.UP if v > prev + 1e-12 else T.DOWN if v < prev - 1e-12 else T.TEXT
+
+        parts = [
+            sp(self._dates[i], T.TEXT2),
+            sp("开", T.MUTED), sp(f"{o:.2f}", cc(o)),
+            sp("高", T.MUTED), sp(f"{h:.2f}", cc(h)),
+            sp("低", T.MUTED), sp(f"{l:.2f}", cc(l)),
+            sp("收", T.MUTED), sp(f"{c:.2f}", cc(c)),
+            sp("涨跌", T.MUTED), sp(f"{chg:+.2f}", tone),
+            sp("涨幅", T.MUTED), sp(f"{arrow} {pctv:+.2f}%", tone),
+            sp("振幅", T.MUTED), sp(f"{amp:.2f}%", T.TEXT2),
+            sp("量", T.MUTED), sp(f"{float(a['volume'][i]):.2f}万手", T.TEXT2),
+        ]
+        amt = a.get("amount")
+        if amt is not None and np.isfinite(amt[i]):
+            parts += [sp("额", T.MUTED), sp(f"{amt[i] / 1e8:.2f}亿", T.TEXT2)]
+        self.info_ohlc.setText("  ".join(parts))
+
+        ma_parts = []
+        for n in MA_PERIODS:
+            v = float(a["ma"][n][i])
+            txt = f"{v:.2f}" if np.isfinite(v) else "--"
+            ma_parts.append(sp(f"MA{n}: {txt}", _ma_color(n)))
+        hist_v = float(a["hist"][i])
+        macd_parts = [
+            sp("MACD(12,26,9)", T.MUTED),
+            sp(f"DIF: {float(a['dif'][i]):+.3f}", T.DIF),
+            sp(f"DEA: {float(a['dea'][i]):+.3f}", T.DEA),
+            sp(f"柱: {hist_v:+.3f}", T.UP if hist_v >= 0 else T.DOWN),
+        ]
+        self.info_ma.setText("   ".join(ma_parts) + "      " + "  ".join(macd_parts))
 
 
 class ChipChart(QWidget):

@@ -47,7 +47,12 @@ def resample(df: pd.DataFrame, period: str) -> pd.DataFrame:
         return df
     out["pct"] = out["close"].pct_change().fillna(0) * 100
     out["turnover"] = 0.0
-    return technical.enrich(out)
+    try:
+        return technical.enrich(out)
+    except Exception:
+        # 周/月线根数不足 30 根时 enrich 会拒绝；KlineWidget 内部有均线 / MACD 兜底，
+        # 返回原始聚合表即可继续画图，而不是整页报错。
+        return out
 
 
 class TerminalPage(QWidget):
@@ -140,7 +145,7 @@ class TerminalPage(QWidget):
         split = QSplitter(Qt.Horizontal)
         split.setChildrenCollapsible(False)
 
-        chart_card = Card("价格与量能", "前复权 · 蜡烛为主，折线仅作趋势对比")
+        chart_card = Card("价格与量能", "同花顺标准 · 前复权 · MA5/10/20/30/60 · 十字光标看单根")
         ctl = QHBoxLayout()
         ctl.setSpacing(4)
         self.mode_group = QButtonGroup(self)
@@ -154,8 +159,8 @@ class TerminalPage(QWidget):
             self.mode_group.addButton(b, i)
             ctl.addWidget(b)
         self.b_candle.setChecked(True)  # 规范 §1.1：蜡烛图是默认主图
-        self.b_candle.setToolTip("蜡烛图：红涨（空心）绿跌（实心），成交量柱同色对齐")
-        self.b_line.setToolTip("折线仅用于时间序列趋势对比")
+        self.b_candle.setToolTip("蜡烛图：阳线空心红、阴线实心绿，成交量柱同色对齐")
+        self.b_line.setToolTip("折线仅用于时间序列趋势对比；五条均线仍然连续显示")
         self.mode_group.idClicked.connect(self._mode_changed)
         chart_card.header.addLayout(ctl)
 

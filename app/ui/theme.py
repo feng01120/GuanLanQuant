@@ -55,6 +55,9 @@ PALETTES: dict[str, dict[str, str]] = {
         "ACCENT_DISABLED_BG": "#223357", "ACCENT_DISABLED_TEXT": "#7D8AA8",
         "FOCUS": "#4C9AFF", "WARN": "#FAAD14",
         "BLUE": "#4C9AFF", "PURPLE": "#A78BFA", "GOLD": "#D9A441",
+        # 同花顺 K 线分析线配色：MA5 白 / MA10 黄 / MA20 紫 / MA30 青绿 / MA60 蓝；DIF 白 / DEA 黄
+        "MA5": "#E6E6E6", "MA10": "#F5C542", "MA20": "#C084FC", "MA30": "#34D399", "MA60": "#4C9AFF",
+        "DIF": "#E6E6E6", "DEA": "#F5C542",
         # 组件底色
         "BADGE_UP_BG": "#442832", "BADGE_UP_BORDER": "#74323A",
         "BADGE_DOWN_BG": "#1F3634", "BADGE_DOWN_BORDER": "#215740",
@@ -86,6 +89,9 @@ PALETTES: dict[str, dict[str, str]] = {
         "ACCENT_DISABLED_BG": "#BBD5FF", "ACCENT_DISABLED_TEXT": "#FFFFFF",
         "FOCUS": "#1677FF", "WARN": "#B45309",
         "BLUE": "#3B6FD4", "PURPLE": "#6B5BD2", "GOLD": "#A9762A",
+        # 同花顺配色在纸色底上的校准版（白线改深灰，黄线改琥珀褐，保证可读）
+        "MA5": "#374151", "MA10": "#B45309", "MA20": "#6D28D9", "MA30": "#0F766E", "MA60": "#1D4ED8",
+        "DIF": "#374151", "DEA": "#B45309",
         "BADGE_UP_BG": "#FDECEC", "BADGE_UP_BORDER": "#F0C2C2",
         "BADGE_DOWN_BG": "#E9F5EC", "BADGE_DOWN_BORDER": "#B7DEC4",
         "BADGE_NEUTRAL_BG": "#F0F0EB", "BADGE_NEUTRAL_BORDER": "#D9D9D4",

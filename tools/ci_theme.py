@@ -29,6 +29,7 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from app.config import Settings  # noqa: E402
 from app.context import build_context  # noqa: E402
+from app.features import technical  # noqa: E402
 from app.ui import theme as T  # noqa: E402
 from app.ui.main_window import MainWindow  # noqa: E402
 from app.ui.theme import apply_theme  # noqa: E402
@@ -54,8 +55,12 @@ def pump(app, sec=0.6):
         time.sleep(0.04)
 
 
-def make_df(n=90, seed=7):
-    """构造一段带涨跌交替的合成日 K，只为验证蜡烛 / 量柱配色，不代表真实行情。"""
+def make_df(n=420, seed=7):
+    """构造一段带涨跌交替的合成日 K，再过 technical.enrich（与真实数据同一条管线）。
+
+    420 根足够让 MA5/10/20/30/60 全部有值；测试里看最近 120 根窗口，
+    模拟同花顺「均线从左到右连贯覆盖可视区间」。不代表真实行情。
+    """
     rs = np.random.default_rng(seed)
     steps = rs.normal(0.0006, 0.018, n)
     close = 100 * np.exp(np.cumsum(steps))
@@ -64,15 +69,13 @@ def make_df(n=90, seed=7):
     low = np.minimum(open_, close) * (1 - np.abs(rs.normal(0, 0.006, n)))
     vol = rs.integers(2_000_000, 20_000_000, n).astype(float)
     c = pd.Series(close)
-    dates = pd.date_range("2026-08-01", periods=n, freq="B").strftime("%Y-%m-%d")
-    macd = c.ewm(span=12).mean() - c.ewm(span=26).mean()
-    sig = macd.ewm(span=9).mean()
-    return pd.DataFrame({
+    dates = pd.date_range("2025-04-01", periods=n, freq="B").strftime("%Y-%m-%d")
+    raw = pd.DataFrame({
         "date": dates, "open": open_, "high": high, "low": low, "close": close,
-        "volume": vol, "amount": vol * close,
-        "ma5": c.rolling(5).mean(), "ma20": c.rolling(20).mean(), "ma60": c.rolling(60).mean(),
-        "macd": macd, "macd_signal": sig, "macd_hist": (macd - sig) * 2,
+        "volume": vol, "amount": vol * close, "pct": c.pct_change().fillna(0) * 100,
+        "turnover": rs.uniform(0.3, 3.0, n),
     })
+    return technical.enrich(raw)
 
 
 app = QApplication(sys.argv)
@@ -131,20 +134,57 @@ pix = win.grab()
 assert not pix.isNull()
 pix.save(str(OUT / "terminal_dark.png"))
 
-# ---- K 线组件：默认蜡烛 + 量柱同色 ----
+# ---- K 线组件：同花顺展示标准（蜡烛默认 / 五条均线连贯 / 量柱同色 / MACD 不裁线）----
 df = make_df()
 for mode in ("dark", "light"):
     apply_theme(app, mode)
     kw = KlineWidget()
-    kw.resize(1100, 620)
+    kw.resize(1160, 660)
     kw.set_data(df)
+    kw.set_window(120)
     kw.show()
     pump(app, 0.4)
+    n = len(df)
+    start = n - 120
     assert kw._mode == "candle", "K 线默认模式应为蜡烛"
     assert kw.candles.isVisible() and not kw.close_line.isVisible()
+    a = kw._arrays
+    # 1) 五条均线在可视窗口内每一根都有值（分析线连贯，不允许中途起笔）
+    for p in (5, 10, 20, 30, 60):
+        vis = a["ma"][p][start:]
+        assert np.isfinite(vis).all(), f"MA{p} 在可视窗口内有断点：{int((~np.isfinite(vis)).sum())} 根为空"
+    # 2) 主图 Y 轴同时包住蜡烛与五条均线（分析线不被裁断）
+    ylo, yhi = kw.price.viewRange()[1]
+    assert ylo <= float(np.nanmin(a["low"][start:])) + 1e-9
+    assert yhi >= float(np.nanmax(a["high"][start:])) - 1e-9
+    for p in (5, 10, 20, 30, 60):
+        assert ylo <= float(np.nanmin(a["ma"][p][start:])), f"MA{p} 下沿被裁：{ylo} > {np.nanmin(a['ma'][p][start:])}"
+        assert yhi >= float(np.nanmax(a["ma"][p][start:])), f"MA{p} 上沿被裁：{yhi} < {np.nanmax(a['ma'][p][start:])}"
+    # 3) MACD 副图 Y 轴包住 DIF / DEA / 柱（此前只按柱给范围，DIF/DEA 在底部被裁断）
+    mlo, mhi = kw.macd.viewRange()[1]
+    for key in ("dif", "dea", "hist"):
+        assert mlo <= float(np.nanmin(a[key][start:])) and mhi >= float(np.nanmax(a[key][start:])), \
+            f"MACD {key} 被裁剪"
+    # 4) X 轴左右留边：首尾蜡烛不被绘图区切半
+    xlo, xhi = kw.price.viewRange()[0]
+    assert xlo <= start - 0.5 and xhi >= n - 1 + 0.5, f"X 轴未留边：{xlo}..{xhi}"
+    # 5) 信息栏（默认显示最新一根）
+    assert "开" in kw.info_ohlc.text() and "MA5:" in kw.info_ma.text()
     pix = kw.grab()
     assert not pix.isNull()
     pix.save(str(OUT / f"kline_{mode}.png"))
+
+    if mode == "dark":
+        # 6) 模拟悬停到倒数第 15 根：十字光标 + 信息栏联动
+        k = n - 15
+        kw._show_bar(k, y=float(df["close"].iloc[k]))
+        pump(app, 0.3)
+        assert df["date"].iloc[k] in kw.info_ohlc.text()
+        assert all(ln.isVisible() for ln in kw._vlines) and kw._hline.isVisible()
+        assert kw._price_tag.isVisible() and kw._date_tag.isVisible()
+        kw.grab().save(str(OUT / "kline_hover_dark.png"))
+        kw._on_leave()
+        assert not kw._vlines[0].isVisible() and not kw._hline.isVisible()
     kw.close()
 
 apply_theme(app, "dark")
